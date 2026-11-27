@@ -10,9 +10,9 @@ questions. A phase ends only when its gate passes, with the evidence recorded he
 | 0 · Setup | Week 1 · days 1–2 | CI is green, Damian can SSH in as `deploy`, root login is refused, and `docker run hello-world` works on the server (backups and alerts configured) | **Passed** 10 Nov 2026 |
 | 1 · Recorder live | Week 1 · days 2–4 | 24 h with no gap over 5 min in `option_quotes`; day-one volume measured and the raw-stream cap set from it | **Passed** 14 Nov 2026 (raw-stream cap chosen 14 Nov) |
 | 2 · Data and checks | Week 1 · days 4–7 | Restore from R2 works; the gap report covers every recorded day; the liquidity report names the book | **Passed** 15 Nov 2026 |
-| 2B · Rough end-to-end version | End of week 1 | Paper service runs 24 h and shows its trades; shortcut list exists (results don't count yet) | **Gate open** (checked 17 Nov 2026): ran over 24 h and decides daily, shortcut list exists, but no rough trade yet; open until the first one shows (Damian's option A), Phase 3 may start meanwhile |
+| 2B · Rough end-to-end version | End of week 1 | Paper service runs 24 h and shows its trades; shortcut list exists (results don't count yet) | **Passed** 27 Nov 2026 (first rough trade 20 Nov 09:00 UTC, closed at take profit 17:05; on the status page; Damian's option A kept the gate open until then) |
 | 3 · Pricing and surface | Week 2 | IVs and Greeks match Deribit and finite differences within agreed tolerances; golden tests match btc-vol-models; live surface on the status page | **Passed** 18 Nov 2026 (deployed 01:53 UTC; tolerances agreed and checked on 17 Nov data, all 22 checks pass; formulas and accounting signed off) |
-| 4 · Backtest engine | Weeks 2–3 | Determinism, leakage and reconciliation tests pass on a real week; hand-checked smoke trade matches | **Built** 18 Nov 2026 and tested on made-up data; the gate runs on the week 14-20 Nov from Sat 21 Nov |
+| 4 · Backtest engine | Weeks 2–3 | Determinism, leakage and reconciliation tests pass on a real week; hand-checked smoke trade matches | **Gate run** 27 Nov 2026 on the week 14-20 Nov: determinism, leakage and reconciliation pass; smoke trade waits for Damian's hand check |
 | 5 · Strategies and results | Week 3 | Full report of v1 rules vs every benchmark on the locked test, after costs | Open |
 | 6 · Streamlit dashboard | Weeks 3–4, in parallel | Public site loads every page on laptop and phone; nothing on it changes the system | Open |
 | 7 · JEV challenger | Week 4 | JEV-versus-rules report on the same frozen folds, seeds and cost model | Open |
@@ -22,9 +22,12 @@ questions. A phase ends only when its gate passes, with the evidence recorded he
 
 ## Current phase
 
-Phase 4 · Backtest engine: **built on 18 Nov 2026; the gate waits for the week 14-20 Nov**,
-complete in R2 after the 21 Nov 00:30 UTC export (section below). Then: sync the week, run
-`research/phase4_gate.py`, Damian checks the smoke trade by hand.
+Phase 4 · Backtest engine: **gate run on 27 Nov 2026 on the week 14-20 Nov: determinism,
+leakage and reconciliation pass; the smoke trade waits for Damian's hand check** (section
+below). Then Phase 5.
+
+Phase 2B · Rough end-to-end version: **gate passed on 27 Nov 2026** (first rough trade on 20
+Nov; section below).
 
 Phase 3 · Pricing and volatility surface: **gate passed on 18 Nov 2026** (below).
 
@@ -45,12 +48,11 @@ Settled ahead of Phase 4 (18 Nov 2026):
   100,000 USDC and the brief's limits (total maximum loss at most 10% of equity) it is
   expected to bind rarely; it is a guard, not a new trading rule.
 
-Phase 2B · Rough end-to-end version: **running** since 15 November 2026 15:30 UTC. Gate
-checked on 17 Nov (below): two of its three parts pass; "shows its trades" waits for the first
-rough trade. Under Damian's option A the gate stays open until then, and Phase 3 may start
-meanwhile. The rules are not loosened to force a trade.
+The ROUGH paper service keeps running unchanged (its gate has passed; its results still don't
+count). Phase 8 asks Damian whether to stop it.
 
-Running on recorder-1, at commit `3bed9c3` (database at `0004`, since 18 Nov 01:53 UTC):
+Running on recorder-1, at commit `3bed9c3` (database at `0004`, since 18 Nov 01:53 UTC; all
+services restarted by the 25 Nov 04:00 UTC automatic reboot and came back by themselves):
 
 - `db`, `recorder` and `health`;
 - `jobs`: data checks hourly, R2 backup nightly at 00:30 UTC;
@@ -63,6 +65,114 @@ The restore test runs monthly from a systemd timer.
 
 Since 17 Nov 01:09 UTC the server also runs another of Damian's projects (Compose project
 `btc-dashboard`, not part of this repo); see "Open questions".
+
+## Status check and the Phase 2B gate (27 Nov 2026)
+
+Checked on Fri 27 Nov 2026 from 22:19 UTC (server clock), read-only: nothing on the server was
+changed. No session ran between 18 Nov 15:40 and 27 Nov 22:15 UTC, so the Phase 4 gate planned
+for 21 Nov ran late (below); the server kept recording on its own throughout.
+
+**Server:** checkout `3bed9c3`, database `0004`. All seven services Up since 25 Nov 04:00:54 with
+Docker restart count 0 (the restart below). No restart pending, none scheduled. Memory 1.8 GiB
+available of 3.8 GiB; disk 37% (28 of 77 GB; 31% on 18 Nov). The other project's two containers
+were up (since the same boot) and were not touched. Recorder: 5 connections, 374 MiB, writing
+every minute. Restore timer: next run Tue 1 Dec 03:09 UTC.
+
+**The 04:00 restart policy fired for the first time (25 Nov 2026).** unattended-upgrades
+installed a kernel update (7.0.0-43 to 7.0.0-44, plus tzdata and python3-oauthlib) on 24 Nov at
+06:38 and scheduled `Reboot ... Wed 2026-11-25 04:00:00 UTC`. The server went down at 04:00:30
+and booted at 04:00:38; every service was Up at 04:00:54 without help. One snapshot minute
+(04:01) was missed and is labelled `missing_snapshot, server_reboot, stale_index`; a new
+`host_boots` row (boot 04:00:38, first seen 04:01:08); the paper service resumed with a new run
+at 04:01:05; `reboot-required` is gone. Kernel now 7.0.0-44.
+
+**Nightly backups:** every day from 13 to 26 Nov is exported and in R2 (`optlab-data sync
+--list`). The 26 Nov export uploaded at 00:32:11 on 27 Nov (2,472,821 rows, 74.7 MB, dataset
+version `d1afc3039e67`), pinged OK; the server then removed its own copies of 19 Nov (verified in
+R2 first), keeping seven days.
+
+**Gap report** (17 to 27 Nov; 27 Nov to 22:00):
+
+| UTC day | Minutes | Option rows | Skipped | Longest gap | Findings |
+| --- | --- | --- | --- | --- | --- |
+| 18 Nov | 1440/1440 | 2,181,322 | 0 | 1 min | crossed_book 144, empty_book 1,400, stale_quote 1,502 |
+| 19 Nov | 1440/1440 | 2,249,280 | 0 | 1 min | empty_book 660 |
+| **20 Nov** | **1339/1440** | 2,103,854 | **125** | **121 min** | empty_book 5,191, missing_snapshot 3, partial_snapshot 1, stale_index 10, stale_quote 3,047 |
+| 21 Nov | 1440/1440 | 2,401,660 | 0 | 1 min | empty_book 955 |
+| 22 Nov | 1440/1440 | 2,373,824 | 0 | 1 min | empty_book 629 |
+| 23 Nov | 1440/1440 | 2,268,584 | 0 | 1 min | empty_book 864 |
+| 24 Nov | 1440/1440 | 2,206,721 | 1 | 2 min | empty_book 2,065, partial_snapshot 1, stale_index 2 |
+| 25 Nov | 1439/1440 | 2,183,214 | 1 | 2 min | empty_book 1,105, missing_snapshot 1, server_reboot 1, stale_index 2 |
+| 26 Nov | 1440/1440 | 2,426,558 | 0 | 1 min | empty_book 513 |
+| **27 Nov** | **1283/1320** | 2,126,756 | **37** | **38 min** | empty_book 1,919, missing_snapshot 1, stale_index 2 |
+
+**Two Deribit outages, not ours.** In both, the recorder process stayed up (same run, memory
+flat), kept retrying, and resumed by itself; the hourly data checks labelled the minutes and
+backtests leave them out.
+
+- **20 Nov 2026, 19:13 to 21:16 UTC.** Deribit's message rate fell from about 2,000 a second to
+  0 at 19:14; all five connections were closed by the network at 19:15 and reconnected at once,
+  but data came back only in a trickle (44 to 880 messages a second) until 19:33. From 19:34
+  every reconnect was refused by Deribit with HTTP **502 Bad Gateway**, and from 20:04 with **503
+  Service Unavailable**, until the connections came back at 21:15-21:16. Skipped: 19:05-19:08 and
+  19:14-19:16 (`stale_index`), and **19:17 to 21:17 (120 min)** (`missing_snapshot,
+  partial_snapshot, stale_index`). This is inside the Phase 4 gate week, after the 20 Nov 08:00
+  expiry; the engine skips those minutes.
+- **27 Nov 2026, 09:01 to 09:37 UTC.** Every reconnect refused with **503 Service Unavailable**
+  from 09:00-09:01 until 09:37, when all five reconnected (270 channels). Skipped: **09:01 to
+  09:38 (37 min)**. The rough paper decision at 09:00 had already been made.
+
+**BTC_USDC expiries listed now:** 28, 29, 30 Nov, 1, **4**, 11, 25 Dec, 29 Jan, 26 Mar. Deribit
+listed **4 Dec on 19 Nov at 08:00 UTC**, so there was no week without an expiry 7 to 30 days
+away after all.
+
+**Rough paper decisions since the last check** (all at 09:00 UTC):
+
+| Day | IV30 | RV30 | Action | Reason |
+| --- | --- | --- | --- | --- |
+| 18 Nov | 41.15% | 43.95% | no trade | IV30 not above RV30 |
+| 19 Nov | 44.17% | 43.98% | no trade | no bear call passes every check: 6 short legs in the delta band, 0 pass (credit after fees under 20% of the width: 6; long leg bid-ask over 10% of mid: 1) |
+| **20 Nov** | **45.07%** | **44.74%** | **entered** | sold 0.01 BTC bear call `BTC_USDC-4DEC26-65000-C` / `-67000-C` (short delta +0.286) |
+| 21 Nov | 52.10% | 49.46% | no trade | 2 short legs in the band, 0 pass (credit under 20%: 2) |
+| 22 Nov | 53.59% | 49.76% | no trade | 3 short legs in the band, 0 pass (credit under 20%: 3; long leg bid-ask: 1) |
+| 23 Nov | 47.61% | 51.53% | no trade | IV30 not above RV30 |
+| 24 Nov | 48.60% | 51.87% | no trade | IV30 not above RV30 |
+| 25 Nov | 49.87% | 52.66% | no trade | IV30 not above RV30 |
+| 26 Nov | 47.02% | 53.64% | no trade | IV30 not above RV30 |
+| 27 Nov | 48.01% | 53.73% | no trade | IV30 not above RV30 |
+
+**The first rough trade, worked by hand** (spread 1; ROUGH: the result doesn't count):
+
+- Entry 20 Nov 09:00 UTC: sell 0.01 BTC of the 4 Dec 65,000 call at the bid **905**, buy 0.01
+  BTC of the 4 Dec 67,000 call at the ask **465**. Credit 905 - 465 = **440** USDC a BTC; width
+  2,000. Index about 61,764.74 (from the fee).
+- Fees per leg: min(0.03% x 61,764.74 x 0.01 = **0.18529422**, 12.5% of the premium: 1.13125
+  and 0.58125); the index part applies on both legs. Credit after fees 440 - 2 x 18.529422 =
+  **402.941156** a BTC, 20.15% of the width (at least 20%: passes).
+- Maximum loss (2,000 - 402.941156) x 0.01 = **15.97058844** USDC (2% of equity would allow
+  2,000). The size is 0.01 BTC because the rough rule cuts it to the quoted size and floors it
+  to 0.01 BTC.
+- Exit 20 Nov 17:05 UTC, **take profit**: buy back the 65,000 call at the ask 415 and sell the
+  67,000 call at the bid 195, a debit of **220** = half the 440 credit. Fees 0.17736447 a leg
+  (index about 59,121.49; under the caps 0.51875 and 0.24375).
+- P&L = 0.01 x (440 - 220) - (2 x 0.18529422 + 2 x 0.17736447) = 2.2 - 0.72531738 =
+  **+1.47468262 USDC**, as `rough_spreads` records. Thesis "BTC stays below 65,000 until
+  expiry; buy back at half the credit": met (BTC fell about 4.3% in those eight hours).
+
+**Phase 2B gate: passed (27 Nov 2026).** All three parts now hold:
+
+| Gate part | Result |
+| --- | --- |
+| Paper service runs 24 hours | **Pass.** Four runs since 15 Nov, each ended only by a server restart; Docker restart count 0 |
+| The page shows its trades | **Pass.** The status page (through the SSH tunnel, 27 Nov 22:25 UTC), tab "Paper trading (ROUGH)": equity 100,001.47, realised P&L 1.47, spread 1 under "Closed and settled spreads" and its four fills under "Trades (paper fills)" |
+| Shortcut list exists | **Pass.** `docs/rough-version.md` |
+
+Paper runs (`rough_runs`): `20261115T153016Z-e04fee` 15 Nov 15:30 to 17 Nov 00:51 (2,002
+minutes, 0 skipped); `20261117T005252Z-aa05e3` 17 Nov 00:52 to 18 Nov 01:52 (1,500, 1);
+`20261118T015314Z-a97c69` 18 Nov 01:53 to 25 Nov 03:59 (10,081, 25); `20261125T040105Z-6bed36`
+from 25 Nov 04:01 (3,942 by 27 Nov 22:19, 0). Under Damian's option A (17 Nov) the gate stayed
+open until the first rough trade showed; it showed on 20 Nov and the gate is now closed. The
+rules were never changed.
 
 ## Phase 4 · Backtest engine (18 Nov 2026): built, gate from 21 Nov
 
@@ -157,8 +267,57 @@ sync --list` shows 13-17 Nov in R2; 14-17 Nov synced in 42 s (31-33 files and 77
 - So the gate script works on real data; a full week should take about 10-15 minutes. The week
   14-20 Nov still has to be synced and run for the gate itself.
 
-**The gate (not run yet):** needs the week 14-20 Nov synced (complete in R2 after the 21 Nov
-00:30 UTC export).
+**The gate run (27 Nov 2026, 22:23-22:32 UTC, laptop, commit `e1cb065`, clean tree):** the
+week 14-20 Nov synced from R2 at 22:22-22:23 (18, 19 and 20 Nov downloaded, 97 files; every file
+checked against its manifest; 508 MB in `data/exports/v1`). Dataset hash
+`ef0f89756c6d6193672b88dacc86cc5d212f00f2b235f00b2882f1d035695ec0` (7 exported days; versions
+14 Nov `56a96323d91c`, 15 Nov `d9ee47914f44`, 16 Nov `6ec6a5c196fc`, 17 Nov `c3ef531084f8`, 18
+Nov `bb6183096969`, 19 Nov `d7c52fc3067e`, 20 Nov `4b6d969ce53c`). The local results database
+`optlab-results` was created (127.0.0.1:55433, migrations to `0005`). Full report:
+`research/phase4_gate.md`.
+
+| Test | Result |
+| --- | --- |
+| Determinism | **Pass.** `exercise.yaml` (seed 20261114) twice over 9,978 minutes (31 groups, 91 trade fills, 6 settlements, 19 rejected tickets; 134 s and 144 s): result hash `95b0db2f…7e2608` both times |
+| Leakage | **Pass.** A copy with every quote, index and delivery price after 17 Nov 12:00 x 1.05 and every 8th minute after it removed: everything up to the cut identical (72 order legs, 64 fills, 5,040 equity minutes, 0 risk events); whole-run hash different (`1289de94…7bbe3b`) |
+| Reconciliation | **Pass.** 0 of 9,978 minutes where the change in equity differs from option P&L + hedge P&L - fees + funding; journal balances (960 entries). Week: option -1,017.1977, hedge +588.87342, fees 334.672809765, funding +0.439782205784, change in equity -762.557307559216 |
+| Smoke trade | **Waits for Damian's hand check** (below) |
+
+The 9,978 minutes are every recorded minute of the week: 10,080 less the 17 Nov 00:52 reboot
+minute and the 101 minutes Deribit's 20 Nov outage left unrecorded. The 20 Nov outage (above)
+is the first real gap the engine has met; it runs through it and makes no decisions in flagged
+minutes.
+
+**The smoke trade** (`configs/backtests/smoke.yaml`): bought 0.1 BTC of
+`BTC_USDC-20NOV26-68000-C` (strike nearest the forward) at the ask **1,600.0** (mark 1,550.74,
+bid 1,540) at Sat 14 Nov 00:00 UTC, index **68,238.49**. Premium 160.00; fee min(0.03% x
+68,238.49 x 0.1 = **2.0471547**, 12.5% x 1,600 x 0.1 = 20.00) = 2.0471547; cash after entry
+99,837.9528453. Mark at 00:00 each day: 1,550.74, 455.10, 437.07, 215.69, 111.89, 22.94, 0.01;
+0.0 at 08:01 on 20 Nov. Delivery price (20 Nov, 07:30-08:00 average of the index) **61,675.43**;
+intrinsic max(61,675.43 - 68,000, 0) = **0**; no delivery fee. Final cash **99,837.9528453**,
+P&L **-162.0471547** USDC (option -160.00, fees 2.0471547). Journal: capital, open 160.00, fee
+2.0471547, expiry (to `pnl:options`).
+
+**Extra check: an in-the-money settlement on real data** (27 Nov 22:40 UTC; a one-off script
+outside the repo, not part of the gate). The smoke call expired worthless, so the same trade
+with the **put** was run on the same week: bought 0.1 BTC of `BTC_USDC-20NOV26-68000-P` at the
+ask **1,240.0** (mark 1,239.1) at 14 Nov 00:00, fee 2.0471547. At 08:02 on 20 Nov the put became
+a position in the 20 Nov future at the strike, which settled at the delivery price: intrinsic
+68,000 - 61,675.43 = **6,324.57** a BTC, **632.457** USDC for 0.1 BTC (journal: `exercise`
+settlement 632.457 / position -124.00 / `pnl:options` -508.457, then `delivery` cash 632.457).
+Delivery fee min(0.015% x 61,675.43 x 0.1 = **0.92513145**, 12.5% x 632.457 = 79.057) =
+0.92513145, charged once. Final cash 100,000 - 124.00 - 2.0471547 + 632.457 - 0.92513145 =
+**100,505.48471385**; P&L +505.48471385 (option +508.457, fees 2.97228615); journal balances;
+result hash `682db8e2…0829`.
+
+**A test that broke with the calendar (fixed 27 Nov 2026).** Before committing, the full suite
+on the laptop had one failure: `test_full_run_against_the_fake_server` (the recorder against
+the fake Deribit server). It ran on the real clock, and its fixture options expire on 20 Nov
+2026 08:00 UTC; since then the recorder rightly leaves them out of every snapshot
+(`snapshot.py`, expired instruments are not written), so the test found no options. A test
+problem, not a recorder one. The test now runs on `FixtureTimeClock` (`tests/market_data/
+helpers.py`): the real clock, started in the fixture's week, passed to both the recorder and
+the client. No product code changed. After it: 1,577 tests pass, ruff, format and mypy clean.
 
 ## Phase 3 · Pricing and volatility surface (18 Nov 2026): gate passed
 
@@ -966,17 +1125,21 @@ Decisions made during Phase 0 (9 Nov):
 
 ## Next
 
-1. Phase 4 gate, from Sat 21 Nov 2026 after about 01:00 UTC (the laptop's `.env` is in place
-   since 18 Nov and a dry run on 14-17 Nov passed): sync 14-20 Nov; start the local results database
-   (`infra/README.md`); run `research/phase4_gate.py`; Damian checks the smoke trade by hand.
-   Then Phase 5.
-2. Phase 2B: every status check looks for the first rough trade (option A).
-4. Dates: 20 Nov 08:00 UTC the 20 Nov expiry settles (no BTC_USDC entries possible 20 Nov 08:00
-   to 25 Nov 08:00 unless Deribit lists 4 Dec); 21 Nov the first full recorded week (14 to 20
-   Nov) is complete, which Phase 4 needs; 1 Dec about 03:06 UTC the first monthly restore test.
+1. Phase 4 gate: Damian checks the smoke trade by hand (27 Nov 2026); with his yes the gate is
+   passed and recorded. Then Phase 5 (strategies and evaluation).
+2. Dates: Tue 1 Dec about 03:09 UTC the first monthly restore test; Sun 13 Dec 30 days of our
+   own 08:00 index closes; 31 Jan 2027 Deribit's 0% maker promotion on non-Friday USDC options
+   ends.
 
 ## Open questions
 
+- **Server disk, to watch (27 Nov 2026).** 37% used (28 of 77 GB; 31% on 18 Nov). The database
+  is 7.7 GB, almost all `option_quotes` (7.3 GB; compressed after 7 days, kept for good on the
+  server); raw files 2.2 GB (7 days kept), pre-migration dumps 0.8 GB. Docker's build cache
+  holds 7.0 GB, 4.6 GB of it reclaimable with `docker builder prune` (a server change: at a
+  future deploy, with Damian's yes). With 49 GB free there is no hurry; Phase 8's deploy is
+  the natural time to decide on the build cache and on how long the server keeps minute
+  snapshots that are already in R2.
 - **A second project on recorder-1 (found 17 Nov 2026; Damian decided 17 Nov: keep it there).**
   Between 00:44 and 01:18 UTC on 17 Nov,
   the setup of another of Damian's projects (a password-protected web mirror of its dashboard)
