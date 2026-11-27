@@ -30,6 +30,7 @@ from optlab.market_data.sink import MarketDataSink
 from optlab.market_data.universe import build_universe
 from tests.market_data.fake_deribit import FakeDeribit
 from tests.market_data.helpers import (
+    FixtureTimeClock,
     ManualClock,
     MemoryStore,
     fixture_instruments,
@@ -249,15 +250,16 @@ def test_delivery_checks_follow_the_0800_expiry() -> None:
 
 async def test_full_run_against_the_fake_server(tmp_path: Path) -> None:
     store = MemoryStore()
+    clock = FixtureTimeClock(T)  # real time, in the fixture's week (its options expire 20 Nov)
     async with FakeDeribit() as server:
 
         def factory(sink: MarketDataSink):
-            return make_client(sink, server.url, max_channels_per_connection=6)
+            return make_client(sink, server.url, max_channels_per_connection=6, clock=clock)
 
         config = RecorderConfig(
             data_dir=tmp_path, snapshot_interval_ms=200, trade_flush_s=0.05, raw_flush_check_s=0.05
         )
-        rec = Recorder(store, factory, config, run_id="e2e")
+        rec = Recorder(store, factory, config, run_id="e2e", clock=clock)
         task = asyncio.create_task(rec.run())
         try:
             await wait_until(lambda: len(store.snapshots) >= 2 and len(store.trades) == 2)

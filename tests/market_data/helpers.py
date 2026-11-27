@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 
 import msgspec
 
+from optlab.domain.clock import SystemClock
 from optlab.domain.market import (
     ConnectionEvent,
     DeliveryPrice,
@@ -31,6 +32,21 @@ def fixture_instruments() -> list[Instrument]:
             if instrument is not None:
                 out.append(instrument)
     return out
+
+
+class FixtureTimeClock(SystemClock):
+    """The real clock, running from a fixed start in the fixture data's week.
+
+    The fixture instruments expire in November 2026 (options on 20 Nov, a future on 27 Nov), and
+    snapshots leave out anything already expired, so a real-time test must not depend on today's
+    date. Time still passes at the real rate, and ``monotonic`` and ``sleep`` are the real ones.
+    """
+
+    def __init__(self, start_ms: int = 1_794_500_000_000) -> None:
+        self._offset_ms = start_ms - super().now_ms()
+
+    def now_ms(self) -> int:
+        return super().now_ms() + self._offset_ms
 
 
 class ManualClock:
