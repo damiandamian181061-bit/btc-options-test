@@ -181,6 +181,8 @@ backtests leave them out.
 - **27 Nov 2026, 09:01 to 09:37 UTC.** Every reconnect refused with **503 Service Unavailable**
   from 09:00-09:01 until 09:37, when all five reconnected (270 channels). Skipped: **09:01 to
   09:38 (37 min)**. The rough paper decision at 09:00 had already been made.
+- **healthchecks.io alerted Damian by email for both outages** (confirmed by Damian, 27 Nov
+  2026): the recorder check works as intended when fresh rows stop landing.
 
 **BTC_USDC expiries listed now:** 28, 29, 30 Nov, 1, **4**, 11, 25 Dec, 29 Jan, 26 Mar. Deribit
 listed **4 Dec on 19 Nov at 08:00 UTC**, so there was no week without an expiry 7 to 30 days
