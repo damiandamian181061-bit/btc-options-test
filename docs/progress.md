@@ -12,7 +12,7 @@ questions. A phase ends only when its gate passes, with the evidence recorded he
 | 2 · Data and checks | Week 1 · days 4–7 | Restore from R2 works; the gap report covers every recorded day; the liquidity report names the book | **Passed** 15 Nov 2026 |
 | 2B · Rough end-to-end version | End of week 1 | Paper service runs 24 h and shows its trades; shortcut list exists (results don't count yet) | **Passed** 27 Nov 2026 (first rough trade 20 Nov 09:00 UTC, closed at take profit 17:05; on the status page; Damian's option A kept the gate open until then) |
 | 3 · Pricing and surface | Week 2 | IVs and Greeks match Deribit and finite differences within agreed tolerances; golden tests match btc-vol-models; live surface on the status page | **Passed** 18 Nov 2026 (deployed 01:53 UTC; tolerances agreed and checked on 17 Nov data, all 22 checks pass; formulas and accounting signed off) |
-| 4 · Backtest engine | Weeks 2–3 | Determinism, leakage and reconciliation tests pass on a real week; hand-checked smoke trade matches | **Gate run** 27 Nov 2026 on the week 14-20 Nov: determinism, leakage and reconciliation pass; smoke trade waits for Damian's hand check |
+| 4 · Backtest engine | Weeks 2–3 | Determinism, leakage and reconciliation tests pass on a real week; hand-checked smoke trade matches | **Passed** 27 Nov 2026 on the week 14-20 Nov (determinism, leakage and reconciliation pass; smoke trade checked by Damian on a calculator) |
 | 5 · Strategies and results | Week 3 | Full report of v1 rules vs every benchmark on the locked test, after costs | Open |
 | 6 · Streamlit dashboard | Weeks 3–4, in parallel | Public site loads every page on laptop and phone; nothing on it changes the system | Open |
 | 7 · JEV challenger | Week 4 | JEV-versus-rules report on the same frozen folds, seeds and cost model | Open |
@@ -22,9 +22,10 @@ questions. A phase ends only when its gate passes, with the evidence recorded he
 
 ## Current phase
 
-Phase 4 · Backtest engine: **gate run on 27 Nov 2026 on the week 14-20 Nov: determinism,
-leakage and reconciliation pass; the smoke trade waits for Damian's hand check** (section
-below). Then Phase 5.
+Phase 5 · Strategies and evaluation: **next** (from 27 Nov 2026).
+
+Phase 4 · Backtest engine: **gate passed on 27 Nov 2026** on the week 14-20 Nov (section
+below).
 
 Phase 2B · Rough end-to-end version: **gate passed on 27 Nov 2026** (first rough trade on 20
 Nov; section below).
@@ -174,7 +175,11 @@ from 25 Nov 04:01 (3,942 by 27 Nov 22:19, 0). Under Damian's option A (17 Nov) t
 open until the first rough trade showed; it showed on 20 Nov and the gate is now closed. The
 rules were never changed.
 
-## Phase 4 · Backtest engine (18 Nov 2026): built, gate from 21 Nov
+## Phase 4 · Backtest engine (18 Nov 2026): gate passed 27 Nov 2026
+
+**Gate passed on 27 Nov 2026 at about 23:00 UTC.** On the recorded week 14-20 Nov (dataset hash
+`ef0f8975…695ec0`): determinism, leakage and reconciliation pass (`research/phase4_gate.md`),
+and Damian checked the smoke trade's numbers on a calculator ("Yes, they match"). Evidence below.
 
 Started 18 Nov 2026 at about 11:00 UTC in a fresh conversation from the Windows handover folder
 (repo through WSL). What was built is described in `docs/backtest.md`.
@@ -281,7 +286,7 @@ Nov `bb6183096969`, 19 Nov `d7c52fc3067e`, 20 Nov `4b6d969ce53c`). The local res
 | Determinism | **Pass.** `exercise.yaml` (seed 20261114) twice over 9,978 minutes (31 groups, 91 trade fills, 6 settlements, 19 rejected tickets; 134 s and 144 s): result hash `95b0db2f…7e2608` both times |
 | Leakage | **Pass.** A copy with every quote, index and delivery price after 17 Nov 12:00 x 1.05 and every 8th minute after it removed: everything up to the cut identical (72 order legs, 64 fills, 5,040 equity minutes, 0 risk events); whole-run hash different (`1289de94…7bbe3b`) |
 | Reconciliation | **Pass.** 0 of 9,978 minutes where the change in equity differs from option P&L + hedge P&L - fees + funding; journal balances (960 entries). Week: option -1,017.1977, hedge +588.87342, fees 334.672809765, funding +0.439782205784, change in equity -762.557307559216 |
-| Smoke trade | **Waits for Damian's hand check** (below) |
+| Smoke trade | **Pass.** Every number below checked by Damian on a calculator (27 Nov 2026) |
 
 The 9,978 minutes are every recorded minute of the week: 10,080 less the 17 Nov 00:52 reboot
 minute and the 101 minutes Deribit's 20 Nov outage left unrecorded. The 20 Nov outage (above)
@@ -1125,8 +1130,7 @@ Decisions made during Phase 0 (9 Nov):
 
 ## Next
 
-1. Phase 4 gate: Damian checks the smoke trade by hand (27 Nov 2026); with his yes the gate is
-   passed and recorded. Then Phase 5 (strategies and evaluation).
+1. Phase 5 (strategies and evaluation), from 27 Nov 2026.
 2. Dates: Tue 1 Dec about 03:09 UTC the first monthly restore test; Sun 13 Dec 30 days of our
    own 08:00 index closes; 31 Jan 2027 Deribit's 0% maker promotion on non-Friday USDC options
    ends.
