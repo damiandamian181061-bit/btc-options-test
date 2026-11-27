@@ -22,7 +22,8 @@ questions. A phase ends only when its gate passes, with the evidence recorded he
 
 ## Current phase
 
-Phase 5 · Strategies and evaluation: **next** (from 27 Nov 2026).
+Phase 5 · Strategies and evaluation: **started 27 Nov 2026**; liquidity and data-quality
+re-checks done; waiting for Damian's four Phase 5 decisions (section below).
 
 Phase 4 · Backtest engine: **gate passed on 27 Nov 2026** on the week 14-20 Nov (section
 below).
@@ -66,6 +67,33 @@ The restore test runs monthly from a systemd timer.
 
 Since 17 Nov 01:09 UTC the server also runs another of Damian's projects (Compose project
 `btc-dashboard`, not part of this repo); see "Open questions".
+
+## Phase 5 · Strategies and evaluation (started 27 Nov 2026)
+
+Started 27 Nov 2026 at about 23:05 UTC, in the same conversation as the Phase 4 gate. Gate: a
+full report of v1 against every benchmark on the locked test after costs, or an honest "not
+enough data yet" with the date when there will be.
+
+**Add-on b, before any strategy work (27 Nov, 23:05-23:20 UTC, laptop):** every recorded day
+synced (13 to 26 Nov, 964 MB, every file checked against its manifest).
+
+- **Liquidity report re-run** (`research/liquidity_report.md`, 14 days, every 5th minute):
+  BTC_USDC stays the main book. Since 15 Nov: spreads passing the full liquidity rule 88% to
+  91% (inverse 40% to 53%); median bid-ask short / long leg 4% / 6% to 3% / 5% of mid;
+  spreads with credit at least 20% of the width before fees 10% to 8%, in 46% to 36% of
+  minutes; the minimum credit, not liquidity, decides how often v1 trades. Expiries in the
+  7-30 day window: 27 Nov, 4, 11 and 25 Dec over the period.
+- **Data-quality thresholds re-checked** (`research/data_quality_review.py` and `.md`, 19,064
+  snapshot minutes, 30.6 million option rows). Recommendation: **keep every threshold**.
+  - `partial_snapshot_fraction` 0.98: all but 5 minutes had 100.00% of listed options; the 5
+    bad minutes were all under 90% (worst 74.1%). The threshold separates them cleanly.
+  - `stale_quote_s` 120: median quote age 1.3 s (2.1 s on v1-relevant legs), 99th percentile
+    6 s; 0.10% of v1-relevant rows over 120 s, mostly in Deribit's outages.
+  - `iv_min` / `iv_max` 0.05 / 5.0: mark IV ranged 0.179 to 1.942; no row outside.
+    `iv_jump` 0.10: the largest one-minute move (2+ days to expiry) was 0.080; 30 moves over
+    0.05; none flagged.
+  - `index_stale_s` 60, `index_flat_minutes` 5: median index age 0.5 s, worst 451.7 s (the 20
+    Nov outage); the longest unchanged run was 3 minutes.
 
 ## Status check and the Phase 2B gate (27 Nov 2026)
 
@@ -1130,7 +1158,9 @@ Decisions made during Phase 0 (9 Nov):
 
 ## Next
 
-1. Phase 5 (strategies and evaluation), from 27 Nov 2026.
+1. Phase 5 (strategies and evaluation): Damian's decisions on the 20-day average, the
+   event-skip variant, what makes the locked test long enough, and the data-quality
+   thresholds; then the candidate generator, selector, benchmarks, metrics and results.
 2. Dates: Tue 1 Dec about 03:09 UTC the first monthly restore test; Sun 13 Dec 30 days of our
    own 08:00 index closes; 31 Jan 2027 Deribit's 0% maker promotion on non-Friday USDC options
    ends.
