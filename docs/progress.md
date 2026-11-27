@@ -23,7 +23,8 @@ questions. A phase ends only when its gate passes, with the evidence recorded he
 ## Current phase
 
 Phase 5 · Strategies and evaluation: **started 27 Nov 2026**; liquidity and data-quality
-re-checks done; waiting for Damian's four Phase 5 decisions (section below).
+re-checks done; Damian's four Phase 5 decisions recorded (section below). The build comes
+next, in a fresh conversation.
 
 Phase 4 · Backtest engine: **gate passed on 27 Nov 2026** on the week 14-20 Nov (section
 below).
@@ -94,6 +95,36 @@ synced (13 to 26 Nov, 964 MB, every file checked against its manifest).
     0.05; none flagged.
   - `index_stale_s` 60, `index_flat_minutes` 5: median index age 0.5 s, worst 451.7 s (the 20
     Nov outage); the longest unchanged run was 3 minutes.
+
+**Damian's Phase 5 decisions (27 Nov 2026, about 23:23 UTC; each recommendation accepted, "Yes,
+all four"):**
+
+1. **The 20-day average (rough shortcut 5).** BTC is "above its 20-day average" when the
+   `btc_usdc` index at the decision minute is above the mean of the last 20 daily 08:00 UTC
+   closes known at that minute: the same closes as the 30-day realised vol in
+   `docs/formulas.md` (our own 08:00 index close; Deribit's 08:00 delivery price for days
+   before recording covers them). Above: bull put spreads only; below: bear call spreads only;
+   equal: no trade. Reason: one consistent daily close for the trend and the volatility filter,
+   usable from today.
+2. **The event-skip variant: US rate decisions (FOMC) only.** No new entries in the 24 hours
+   before each scheduled FOMC announcement, dates from the Federal Reserve's published
+   calendar. A variant tested beside v1, not part of v1.
+3. **The locked test.** Recorded days split in time order: 60% train, 20% validation, 20%
+   locked test; nothing is tuned on the locked test. It counts as long enough once it covers
+   at least one month **and** holds at least 20 closed v1 trades. The earliest that can happen
+   is about **13 Apr 2027** (five months of recording); a low trade count pushes it later, and
+   each monthly re-run reports the count and the projected date. Until then the Phase 5 report
+   says "not enough data yet" with that date. Reason: with fewer trades a single stop (about
+   one credit lost, against about half a credit won by a take profit) decides the result.
+4. **Data-quality thresholds: unchanged** (`configs/data_quality.yaml` as confirmed on 15 Nov).
+
+Tardis history stays not bought (Damian's decision of 25 Oct); it would be the only way to a
+meaningful locked test sooner.
+
+**Next in this phase** (a fresh conversation, from the handover of 27 Nov 2026): the candidate
+generator with every v1 rule and the flag-scope rule; the fixed-rule selector with exits,
+sizing, cooldown and thesis; benchmark sets A and B; metrics, Greek and strategy attribution,
+stress tests and cost sensitivity; the time-ordered split; H1 to H6 in `docs/results.md`.
 
 ## Status check and the Phase 2B gate (27 Nov 2026)
 
@@ -1158,12 +1189,14 @@ Decisions made during Phase 0 (9 Nov):
 
 ## Next
 
-1. Phase 5 (strategies and evaluation): Damian's decisions on the 20-day average, the
-   event-skip variant, what makes the locked test long enough, and the data-quality
-   thresholds; then the candidate generator, selector, benchmarks, metrics and results.
-2. Dates: Tue 1 Dec about 03:09 UTC the first monthly restore test; Sun 13 Dec 30 days of our
-   own 08:00 index closes; 31 Jan 2027 Deribit's 0% maker promotion on non-Friday USDC options
-   ends.
+1. Phase 5 (strategies and evaluation): the build, in a fresh conversation (decisions recorded
+   27 Nov 2026): candidate generator, selector, benchmarks, metrics, attribution, stress tests,
+   split and `docs/results.md`. Gate: "not enough data yet" until the locked test holds 20
+   closed v1 trades over at least a month (earliest about 13 Apr 2027).
+2. Dates: Tue 1 Dec about 03:09 UTC the first monthly restore test; Thu 3 Dec 20 days of our
+   own 08:00 index closes (the trend average then needs no delivery prices); Sun 13 Dec 30
+   days (realised vol likewise); 31 Jan 2027 Deribit's 0% maker promotion on non-Friday USDC
+   options ends; about 13 Apr 2027 the earliest date the locked test can count.
 
 ## Open questions
 
@@ -1230,6 +1263,14 @@ Decisions made during Phase 0 (9 Nov):
 - The DigitalOcean metrics agent (`do-agent`) is not installed on recorder-1, although the brief
   says monitoring is on. Install it from the Droplet's Graphs tab if you want the graphs (see
   `docs/later.md`).
+
+Closed on 27 Nov 2026:
+
+- **Phase 2B gate:** passed (first rough trade on 20 Nov).
+- **Phase 4 gate:** passed (smoke trade checked by Damian).
+- **Will Deribit list a 4 Dec BTC_USDC expiry?** Yes, on 19 Nov at 08:00 UTC.
+- **Phase 5 decisions:** the 20-day average, the FOMC-only event variant, the locked-test rule
+  and unchanged data-quality thresholds (Phase 5 section above).
 
 Closed on 17 Nov 2026:
 
