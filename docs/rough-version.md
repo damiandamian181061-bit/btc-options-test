@@ -176,7 +176,7 @@ don't count.
 ## Phase 5 status (28 Nov 2026)
 
 The v1 rules replacing shortcuts 5 and 7 to 13 (and exit check 18) are **built and tested**
-(`docs/strategies.md`). Definitions marked PROPOSED there wait for Damian. The rough paper
+(`docs/strategies.md`). Damian accepted its open definitions on 28 Nov 2026. The rough paper
 service keeps running unchanged, so rough results still don't count. One further finding about
 it: its only trade (20 Nov 09:00 UTC) filled at quotes Deribit showed while both books were
 **locked**, when no order could have been accepted; Phase 4's fills and Phase 5 refuse that.

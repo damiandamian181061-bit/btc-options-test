@@ -1,6 +1,6 @@
 """Set B benchmarks: what the same capital would have done without v1's rules (Phase 5).
 
-Definitions PROPOSED on 28 Nov 2026, waiting for Damian (docs/progress.md). Cash is the
+Definitions accepted by Damian on 28 Nov 2026 (docs/progress.md). Cash is the
 ``no_trade`` strategy (paper USDC earns nothing). They run with ``configs/risk/benchmark.yaml``
 (v1's limits off, margin on) and use the same fills, fees and data checks as v1.
 

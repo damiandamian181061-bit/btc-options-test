@@ -22,9 +22,10 @@ questions. A phase ends only when its gate passes, with the evidence recorded he
 
 ## Current phase
 
-Phase 5 · Strategies and evaluation: **built and run on 14 days (28 Nov 2026)**; the gate is
-**not yet recorded**: it waits for Damian's yes or changes to the proposed definitions (section
-below). The report says "not enough data yet", earliest 13 Apr 2027.
+Phase 5 · Strategies and evaluation: **built and run on 14 days (28 Nov 2026)**; Damian
+accepted the five open definitions on 28 Nov ("Yes, all five"). The gate is recorded after the
+final runs on the committed code (section below). The report says "not enough data yet",
+earliest 13 Apr 2027.
 
 Phase 4 · Backtest engine: **gate passed on 27 Nov 2026** on the week 14-20 Nov (section
 below).
@@ -163,16 +164,18 @@ UTC on 28 Nov (35 files, 85.2 MB, dataset version `f059ca8fbab7`).
 - **Faster reads:** the Phase 4 exercise gave the same result hash (`95b0db2f…7e2608`), 52 s
   instead of 134 s (checked before the new holdings records joined the hash).
 
-**First run** (`research/phase5_report.md`, `docs/results.md`; with the proposed definitions;
-**not a result**): split 8 train (14-21 Nov) / 3 validation (22-24) / 3 locked test (25-27);
+**First run** (`research/phase5_report.md`, `docs/results.md`; with the definitions below, as
+recommended; **not a result**): split 8 train (14-21 Nov) / 3 validation (22-24) / 3 locked test (25-27);
 v1 closed nothing in the locked test. Earliest the test can count: **13 Apr 2027**; at the rate
 so far (3 closed spreads in 14 days) about 27 Feb 2028. All 14 days: v1 -469.96 USDC (3 bear
 calls: 2 take profits, 1 stop; at mark +28.85, fees 279.51, slippage 219.30) against no trade
 0 and the same entries held to expiry +1,047.31. BTC stayed below its 20-day average, so v1
 could only sell calls; whenever a spread passed every rule it was the only one.
 
-**Waiting for Damian: definitions the brief and earlier decisions don't settle** (each a
-setting, marked PROPOSED; recommendations as built):
+**Damian's decisions (28 Nov 2026, about 10:30 UTC; each recommendation accepted, "Yes, all
+five"):** the definitions the brief and earlier decisions didn't settle. Each is a setting
+(`configs/strategies/v1.yaml`, `configs/evaluation/phase5.yaml`), described in
+`docs/strategies.md`; the runs above already used them.
 
 1. **When "no trade" wins and what the ranking assumes:** outcomes lognormal at 30-day realised
    vol, no drift; trade only if expected P&L is positive, rank by E - ES. (A score that must be

@@ -45,7 +45,7 @@ kappa: 0.0
 mu: 0.0
 physical_points: 10000  # quantiles of the lognormal outcome distribution
 
-# PROPOSED (28 Nov 2026), waiting for Damian: see docs/progress.md, "Phase 5".
+# Accepted by Damian on 28 Nov 2026 (docs/progress.md, "Phase 5"):
 objective_gate: expected_pnl_positive  # expected_pnl_positive | rank_only | score_positive
 one_open_spread_per_strikes: true  # no second entry into a spread that is already open
 close_short_alone_when_long_unbid: true  # at an exit, if the long leg has no bid

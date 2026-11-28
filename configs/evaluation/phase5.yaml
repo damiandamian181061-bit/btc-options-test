@@ -1,7 +1,7 @@
 # Phase 5: every run of the report. Each experiment is v1 with the listed changes, or one of the
 # benchmarks. "periods": all (every full recorded day), train, validation, test (the locked
 # test), folds (walk-forward validation blocks). Variants that tune anything run on validation
-# only. Definitions marked PROPOSED wait for Damian (docs/progress.md, "Phase 5").
+# only. Definitions accepted by Damian on 28 Nov 2026 (docs/progress.md, "Phase 5").
 first_full_day: 2026-11-14  # 13 Nov is partial: it only warms up the filters
 walk_forward_folds: 3
 
@@ -9,7 +9,7 @@ experiments:
   # --- v1
   - {name: v1, set: v1, label: "v1 rules", strategy: v1, periods: [all, train, validation, test, folds]}
 
-  # --- Set A (PROPOSED definitions)
+  # --- Set A (Damian, 28 Nov 2026)
   - {name: no_trade, set: A, label: "No trade (also Set B cash)", strategy: no_trade, periods: [all, train, validation, test, folds]}
   - {name: hold_to_expiry, set: A, label: "v1 entries, held to expiry", strategy: v1,
      variant: {take_profit: false, stop_loss: false, time_exit: false}, periods: [all, train, validation, test]}
@@ -28,7 +28,7 @@ experiments:
   - {name: event_skip, set: events, label: "v1 skipping the 24 h before FOMC", strategy: v1,
      variant: {event_skip: true}, periods: [all, train, validation, test]}
 
-  # --- Set B (PROPOSED definitions; v1's limits off, margin on)
+  # --- Set B (Damian, 28 Nov 2026; v1's limits off, margin on)
   - {name: btc_hold, set: B, label: "BTC held in the perpetual", strategy: btc_hold, risk: benchmark, periods: [all, train, validation, test]}
   - {name: long_straddle, set: B, label: "Long straddle", strategy: straddle, risk: benchmark,
      params: {direction: long, hedged: false}, periods: [all, train, validation, test]}

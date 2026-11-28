@@ -479,7 +479,7 @@ def render(
         ]
         changed = comparison(summaries, "all", ("decisions",))
         if changed:
-            out += ["## What the proposed definitions change (all full days)", "", *changed]
+            out += ["## What the other choices would change (all full days)", "", *changed]
     folds = [p for p in periods if p.kind == "folds"]
     if folds:
         out += ["## Walk-forward validation blocks", ""]

@@ -94,7 +94,7 @@ def main() -> int:
         rules_note=RULES_NOTE,
     )
     text = render(header, found, summaries, status, premiums)
-    args.out.write_text(text + "\n", encoding="utf-8")
+    args.out.write_text(text.rstrip("\n") + "\n", encoding="utf-8")
     print(f"wrote {args.out} ({time.monotonic() - started:.0f} s)")
     return 0
 

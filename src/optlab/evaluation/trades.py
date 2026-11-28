@@ -4,7 +4,7 @@ A spread is closed when its short leg is bought back (any exit) or settles. Its 
 P&L less every fee it paid; if only the short was bought back and the long still runs, the long
 counts at its last mark.
 
-Thesis (PROPOSED 28 Nov 2026, waiting for Damian), "BTC stays above (below) the short strike
+Thesis (Damian, 28 Nov 2026), "BTC stays above (below) the short strike
 until expiry; buy back at half the credit":
 
 - take profit: met; stop loss: not met;

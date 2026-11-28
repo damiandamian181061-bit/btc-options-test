@@ -5,8 +5,9 @@ are the brief's "Trading rules v1"; the engine is `docs/backtest.md`; the formul
 `docs/formulas.md`. Settings: `configs/strategies/v1.yaml`, `configs/evaluation/phase5.yaml`,
 `configs/events/fomc.yaml`.
 
-**PROPOSED** marks a definition that the brief and Damian's decisions so far don't settle. Each
-is a setting, so a different choice is a config change and a re-run.
+**Decided 28 Nov 2026** marks a definition the brief didn't settle; Damian accepted each one as
+recommended on 28 Nov 2026 ("Yes, all five", `docs/progress.md`). Each is a setting, so a
+different choice later is a config change and a re-run.
 
 ## Running it
 
@@ -46,7 +47,7 @@ Every minute, first the exits, then at most one new entry:
 
 1. The risk monitors allow trading, and no global data flag is on.
 2. Fewer than 2 spreads opened this UTC day.
-3. Shock filter (PROPOSED definition): every unflagged minute is compared with the latest
+3. Shock filter (decided 28 Nov 2026): every unflagged minute is compared with the latest
    unflagged minute at or before 24 hours earlier (at most 60 minutes older). The index moving
    more than 8% either way, or 30-day implied vol up more than 10 points, is a shock; entries
    pause for 24 hours after the last minute it held. A minute with nothing to compare with
@@ -58,10 +59,10 @@ Every minute, first the exits, then at most one new entry:
    leg the nearest listed strike 2% to 6% of the forward further out; both legs two-sided, books
    open, bid-ask at most 10% of mid, quotes under 2 minutes old, no data flag; credit after fees
    at least 20% of the width; size from the 2% rule counted as the risk gateway counts it
-   (fees included); the top of the book at least that size. PROPOSED: not the same two strikes
+   (fees included); the top of the book at least that size. Decided 28 Nov 2026: not the same two strikes
    as a spread already open.
 8. Ranking (`optlab.selector.fixed`): E[P&L] - lambda x ES(97.5%) - kappa x turnover on the
-   sized spread (lambda 1, kappa 0, mu 0), delta closest to 0.20 breaking ties. PROPOSED: the
+   sized spread (lambda 1, kappa 0, mu 0), delta closest to 0.20 breaking ties. Decided 28 Nov 2026: the
    outcomes are BTC at expiry lognormal around today's index, no drift, at 30-day realised vol,
    spread held to expiry with delivery fees; and a spread is traded only if its expected P&L is
    positive ("no trade" otherwise). The ES of a 7 to 30 day credit spread is nearly always its
@@ -75,20 +76,20 @@ Thesis: "BTC stays above (below) K until expiry on ...; buy back at half the cre
 On quotes that can fill (both sides needed, books open, not crossed, under 2 minutes old):
 
 - take profit when the buy-back (short ask - long bid) is at most 50% of the credit;
-- stop loss when the cost is at least 2 times the credit. PROPOSED (`exit_protection:
+- stop loss when the cost is at least 2 times the credit. Decided 28 Nov 2026 (`exit_protection:
   mark_stop`): judged on the spread's value at Deribit's mark, filled at bid/ask; and no exit is
   sent while it would cost more than the width, the most the spread can cost at expiry;
 - time exit 24 hours before expiry;
-- PROPOSED: if nobody bids for the long leg, the short is bought back alone and the long runs to
+- Decided 28 Nov 2026: if nobody bids for the long leg, the short is bought back alone and the long runs to
   expiry;
 - once part of an exit has filled, the rest closes whatever the price does next.
 
-### Thesis outcome (PROPOSED, `optlab.evaluation.trades`)
+### Thesis outcome (decided 28 Nov 2026, `optlab.evaluation.trades`)
 
 Take profit: met. Stop: not met. Time exit: met if the index is still on the safe side of the
 short strike at the exit. Settled: met if the short leg expired worthless.
 
-## Variants and Set A (PROPOSED definitions)
+## Variants and Set A (decided 28 Nov 2026)
 
 | Run | What differs from v1 |
 | --- | --- |
@@ -101,7 +102,7 @@ short strike at the exit. Settled: met if the short leg expired worthless.
 | both sides | H4: at each entry, one spread on each side |
 | event skip | no entry in the 24 hours before a US rate decision (a variant beside v1) |
 
-## Set B (PROPOSED definitions, `optlab.strategy.benchmarks`)
+## Set B (decided 28 Nov 2026, `optlab.strategy.benchmarks`)
 
 v1's limits off (`configs/risk/benchmark.yaml`), margin on; the same fills, fees and data checks.
 

@@ -1,6 +1,6 @@
 """The trade list and whether each thesis was met (optlab.evaluation.trades).
 
-Thesis rule PROPOSED 28 Nov 2026 (waiting for Damian): met for a take profit; not met for a
+Thesis rule (Damian, 28 Nov 2026): met for a take profit; not met for a
 stop; for a time exit, met if BTC is still on the safe side of the short strike at the exit;
 at expiry, met if the short leg expires worthless.
 """
