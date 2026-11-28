@@ -116,6 +116,9 @@ def test_a_period_runs_every_experiment_in_one_pass(small_run: SmallRun) -> None
     assert v1.metrics.days == 3
     assert v1.trades.opened > 0
     assert v1.blocked["entered"] == v1.trades.opened
+    assert len(v1.spreads) == v1.trades.opened
+    assert sum(n for k, n in v1.choices.items() if k) >= v1.trades.opened
+    assert 0 < v1.max_delta_share <= 0.2  # v1's delta limit held
     assert v1.pnl == v1.parts.total
     assert v1.max_loss_share <= 0.1
     assert next(r.scenario for r in v1.stress) == "BTC -20%"
@@ -141,8 +144,10 @@ def test_the_report_says_first_that_there_is_not_enough_data(small_run: SmallRun
     assert "20 Apr 2027" in text
     for wanted in ("## All full days (3 days)", "### Stress tests", "## Cost sensitivity",
                    "## What v1 did", "No trade (also Set B cash)", "BTC held in the perpetual",
-                   "median of 2 seeds", "No complete 30-day observation yet"):  # fmt: skip
+                   "median of 2 seeds", "No complete 30-day observation yet",
+                   "v1's spreads:", "Minutes in which candidates were screened"):  # fmt: skip
         assert wanted in text, wanted
+    assert "-0.00" not in text
 
 
 def test_costs_scale_the_same_trades(small_run: SmallRun) -> None:

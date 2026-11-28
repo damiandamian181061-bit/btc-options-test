@@ -172,3 +172,23 @@ don't count.
 | 23 | Maximum loss counts entry fees and the fees to close every leg (above the delivery fee) | `optlab.risk.gateway` |
 | 24 | Risk gateway with every limit of the brief's table, daily loss limit, drawdown kill switch and the `risk_events` log (the kill-switch command on the server is Phase 8) | `optlab.risk.gateway`, migration `0005` |
 | 25 | Deribit Standard Margin guard (Damian's choice, 18 Nov 2026): initial margin at most the margin balance, maintenance shortfall stops new trades, Deribit's short-option limit | `optlab.risk.margin` |
+
+## Phase 5 status (28 Nov 2026)
+
+The v1 rules replacing shortcuts 5 and 7 to 13 (and exit check 18) are **built and tested**
+(`docs/strategies.md`). Definitions marked PROPOSED there wait for Damian. The rough paper
+service keeps running unchanged, so rough results still don't count. One further finding about
+it: its only trade (20 Nov 09:00 UTC) filled at quotes Deribit showed while both books were
+**locked**, when no order could have been accepted; Phase 4's fills and Phase 5 refuse that.
+
+| # | Replacement, built in Phase 5 | Where |
+| --- | --- | --- |
+| 5 | The mean of the last 20 daily 08:00 UTC closes (Damian, 27 Nov), the same closes as realised vol | `optlab.volatility.signals` |
+| 7 | Rules checked every minute, at most 2 new spreads a UTC day | `optlab.strategy.v1` |
+| 8 | Implied vol at least 3 points over realised | `optlab.strategy.filters` |
+| 9 | Shock filter, 24-hour pause on a side after a stop, event-skip variant (FOMC) | `optlab.strategy.filters`, `v1` |
+| 10 | Close 24 hours before expiry | `optlab.strategy.exits` |
+| 11 | The brief's objective ranks the passing spreads | `optlab.selector.fixed`, `optlab.forecasts.physical` |
+| 12 | Global data flags computed at the decision minute block every entry | `optlab.market_data.flags` |
+| 13 | Option flags block spreads using the option; the expiry future's flags block the expiry | `optlab.market_data.flags`, `optlab.strategy.spreads` |
+| 18 | Exit checks on quotes that can fill, with protection against absurd quotes | `optlab.strategy.exits` |

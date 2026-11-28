@@ -64,5 +64,15 @@ could pick it up.
   than the top size fills in part. The raw stream records top-of-book changes, not depth;
   Deribit's `book` channel with a few levels would let fills walk the book. Phase 10 at the
   earliest, if partial fills turn out to matter.
-- **Faster minute reads** (Phase 4). `ParquetSource` filters a whole day's table for each minute;
-  an index from minute to row range would make week-long backtests several times faster.
+- ~~**Faster minute reads**~~ (Phase 4). Done in Phase 5 (28 Nov 2026): a binary search on each
+  cached day's time column; the Phase 4 exercise run gave the same result hash, 2.7 times
+  faster.
+- **Implied vol from wide books** (Phase 5). The surface takes mid IVs from quotes up to 100%
+  of mid wide, so ATM 30-day IV jumps for a minute at some 08:00 expiries (18 Nov 41.2% to
+  47.2% and back) and after a Deribit lock (20 Nov 21:34: 66.7%, 47.9% three hours earlier).
+  The volatility and shock filters read it. A tighter quote filter, or the median of a few
+  minutes, would need its own check against Deribit's mark IVs before it changed the signal.
+  Any phase before the locked test counts.
+- **Outcome distribution for the ranking** (Phase 5). The objective prices outcomes as
+  lognormal at realised vol, which understates BTC's tails. Phase 7's tail model and Phase 10's
+  forecasts are the planned replacements.

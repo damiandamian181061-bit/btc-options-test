@@ -209,6 +209,8 @@ class RunSummary:
     risk_events: dict[str, int]
     blocked: dict[str, int] = field(default_factory=dict)  # why v1 opened nothing, by minute
     failures: dict[str, int] = field(default_factory=dict)  # v1 candidate failures
+    choices: dict[int, int] = field(default_factory=dict)  # screened minutes by passing spreads
+    spreads: list[Trade] = field(default_factory=list)  # v1 trade by trade
 
     @property
     def pnl(self) -> Decimal:
@@ -229,14 +231,14 @@ def summarise(
     result: BacktestResult,
     instruments: dict[str, InstrumentInfo],
     strategy: Strategy,
+    signals: Signals,
 ) -> RunSummary:
     cfg = result.config
     rows = result.equity
     final = result.final
     daily = daily_equity(rows, cfg.start_ms, cfg.end_ms, result.capital)
     peak = float(result.capital)
-    drawdown = loss = delta = margin = 0.0
-    # The index at each equity minute, for delta as a share of equity.
+    drawdown = loss = delta_share = margin = 0.0
     for r in rows:
         equity = float(r.equity)
         peak = max(peak, equity)
@@ -244,15 +246,18 @@ def summarise(
         if r.max_loss is not None:
             loss = max(loss, float(r.max_loss) / equity)
         margin = max(margin, float(r.initial_margin) / equity)
-        delta = max(delta, abs(float(r.delta)))
+        if r.delta != 0:  # delta x the minute's index, as the delta limit measures it
+            index = signals.at(r.ts_ms).index
+            if index is not None:
+                delta_share = max(delta_share, abs(float(r.delta)) * index / equity)
     found = trades(result, instruments)
-    prices = [float(f.index_price) for f in result.fills if f.index_price is not None]
-    delta_share = delta * max(prices, default=0.0) / float(result.capital)
     blocked: dict[str, int] = {}
     failures: dict[str, int] = {}
+    choices: dict[int, int] = {}
     if isinstance(strategy, V1Strategy):
         blocked = dict(strategy.blocked)
         failures = dict(strategy.failures)
+        choices = dict(strategy.choices)
     return RunSummary(
         experiment=experiment.name,
         set=experiment.set,
@@ -280,6 +285,8 @@ def summarise(
         risk_events=dict(Counter(e.rule for e in result.risk_events)),
         blocked=blocked,
         failures=failures,
+        choices=choices,
+        spreads=found,
     )
 
 
@@ -314,5 +321,5 @@ def run_period(
     for (experiment, _, strategy), result in zip(jobs, results, strict=True):
         if on_result is not None:
             on_result(result.config, result)
-        out.append(summarise(experiment, period, result, instruments, strategy))
+        out.append(summarise(experiment, period, result, instruments, strategy, signals))
     return out

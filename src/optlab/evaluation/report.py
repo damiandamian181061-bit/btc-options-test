@@ -31,16 +31,20 @@ def _day(d: date) -> str:
     return f"{d.day} {d:%b %Y}"
 
 
+def _shown(v: float, places: int) -> float:
+    return 0.0 if round(v, places) == 0 else v  # nothing prints as "-0.00"
+
+
 def _pct(v: float | None, places: int = 2) -> str:
-    return "-" if v is None else f"{v * 100:.{places}f}%"
+    return "-" if v is None else f"{_shown(v * 100, places):.{places}f}%"
 
 
 def _num(v: float | None, places: int = 2) -> str:
-    return "-" if v is None else f"{v:.{places}f}"
+    return "-" if v is None else f"{_shown(v, places):.{places}f}"
 
 
 def _usd(v: float) -> str:
-    return f"{v:+,.2f}"
+    return f"{_shown(v, 2):+,.2f}"
 
 
 def _table(head: Sequence[str], rows: Sequence[Sequence[str]]) -> list[str]:
@@ -271,10 +275,49 @@ def activity(summaries: Sequence[RunSummary], period: str) -> list[str]:
         ]
         ordered = sorted(v1.failures.items(), key=lambda kv: -kv[1])[:15]
         out += _table(["Failed check", "Spread-minutes"], [[k, f"{n:,}"] for k, n in ordered])
-    exits = v1.trades.exits
-    if exits:
-        out += _table(["Exit", "Spreads"], [[k, str(n)] for k, n in sorted(exits.items())])
+    if v1.choices:
+        screened = sum(v1.choices.values())
+        one = v1.choices.get(1, 0)
+        more = sum(n for k, n in v1.choices.items() if k > 1)
+        out += [
+            f"Minutes in which candidates were screened: {screened:,}. With no passing spread "
+            f"{v1.choices.get(0, 0):,}; with exactly one {one:,}; with two or more {more:,} "
+            "(only then can the ranking, or random selection, choose differently).",
+            "",
+        ]
     return out
+
+
+def spread_list(summaries: Sequence[RunSummary], period: str) -> list[str]:
+    runs = _grouped(summaries, period)
+    if "v1" not in runs or not runs["v1"][0].spreads:
+        return []
+    rows = [
+        [
+            f"{ms_to_datetime(t.opened_ms):%d %b %H:%M}",
+            t.side,
+            f"{t.short_strike:,.0f} / {t.long_strike:,.0f}",
+            f"{t.size}",
+            f"{float(t.credit_per_btc):,.0f}",
+            "-" if t.closed_ms is None else f"{ms_to_datetime(t.closed_ms):%d %b %H:%M}",
+            t.exit_reason or "still open",
+            "-" if t.pnl is None else _usd(float(t.pnl)),
+            "-" if t.thesis_met is None else ("met" if t.thesis_met else "not met"),
+        ]
+        for t in runs["v1"][0].spreads
+    ]
+    head = [
+        "Opened (UTC)",
+        "Side",
+        "Short / long strike",
+        "BTC",
+        "Credit a BTC",
+        "Closed",
+        "Exit",
+        "P&L USDC",
+        "Thesis",
+    ]
+    return ["v1's spreads:", "", *_table(head, rows)]
 
 
 def comparison(summaries: Sequence[RunSummary], period: str, kinds: Sequence[str]) -> list[str]:
@@ -414,7 +457,12 @@ def render(
             ]
     if "all" in by_name:
         out += ["## Cost sensitivity (all full days)", "", *costs(summaries, "all")]
-        out += ["## What v1 did (all full days)", "", *activity(summaries, "all")]
+        out += [
+            "## What v1 did (all full days)",
+            "",
+            *spread_list(summaries, "all"),
+            *activity(summaries, "all"),
+        ]
         out += [
             "## The hypotheses' variants (all full days)",
             "",

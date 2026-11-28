@@ -22,9 +22,9 @@ questions. A phase ends only when its gate passes, with the evidence recorded he
 
 ## Current phase
 
-Phase 5 · Strategies and evaluation: **started 27 Nov 2026**; liquidity and data-quality
-re-checks done; Damian's four Phase 5 decisions recorded (section below). The build comes
-next, in a fresh conversation.
+Phase 5 · Strategies and evaluation: **built and run on 14 days (28 Nov 2026)**; the gate is
+**not yet recorded**: it waits for Damian's yes or changes to the proposed definitions (section
+below). The report says "not enough data yet", earliest 13 Apr 2027.
 
 Phase 4 · Backtest engine: **gate passed on 27 Nov 2026** on the week 14-20 Nov (section
 below).
@@ -121,10 +121,69 @@ all four"):**
 Tardis history stays not bought (Damian's decision of 25 Oct); it would be the only way to a
 meaningful locked test sooner.
 
-**Next in this phase** (a fresh conversation, from the handover of 27 Nov 2026): the candidate
-generator with every v1 rule and the flag-scope rule; the fixed-rule selector with exits,
-sizing, cooldown and thesis; benchmark sets A and B; metrics, Greek and strategy attribution,
-stress tests and cost sensitivity; the time-ordered split; H1 to H6 in `docs/results.md`.
+### Build and first run (27 Nov 23:48 UTC to 28 Nov 2026)
+
+In a fresh conversation from the Windows handover folder (repo through WSL).
+
+**Status check first (Prompt S, read-only, server clock 27 Nov 23:49 UTC):** checkout `3bed9c3`,
+database `0004`; this project's seven containers and the other project's two Up since 25 Nov
+04:00:54, restart count 0; no restart pending or scheduled; memory 1.7 GiB available, disk 37%;
+recorder writing (23:49 snapshot); no gap since the 27 Nov 09:01-09:38 outage already recorded;
+last backup 27 Nov 00:32 (26 Nov) pinged OK; restore timer next 1 Dec 03:09 UTC; no rough
+decision since 27 Nov 09:00, 0 open rough spreads; BTC_USDC expiries 28, 29, 30 Nov, 1, 4, 11,
+25 Dec, 29 Jan, 26 Mar. **Nothing on the server was changed.** 27 Nov synced from R2 at 00:32
+UTC on 28 Nov (35 files, 85.2 MB, dataset version `f059ca8fbab7`).
+
+**Built** (tests written for each rule, metric and attribution; `docs/strategies.md`):
+
+- `optlab.volatility.signals` (per-minute ATM IV from the Phase 3 surface, realised vol,
+  20-day average, data flags; cached per day), `optlab.market_data.flags` (the data checks at
+  the decision minute; a test matches them to the hourly checks);
+- `optlab.strategy.spreads`, `filters`, `exits`, `v1`, `rules`; `optlab.selector.fixed`;
+  `optlab.forecasts.physical`; `optlab.strategy.benchmarks` (Set B);
+- `optlab.evaluation`: `metrics` (the formula sheet's worked example), `trades` (thesis
+  outcomes), `attribution`, `stress`, `split`, `premium`, `experiments`, `report`;
+- `configs/strategies/v1.yaml`, `evaluation/phase5.yaml`, `events/fomc.yaml` (Federal Reserve
+  calendar read 28 Nov; statements 2:00 p.m. Eastern), `risk/benchmark.yaml`;
+- engine: several runs in one pass, portfolio history and a read-only limit check, holdings
+  records, 60-digit decimals during a run; `research/phase5_report.py`, `phase5_checks.py`.
+
+**Found while building** (all on real data unless said):
+
+- **Locked and halted books** still showed quotes (for example 16 Nov 10:22-10:41, 20 Nov
+  09:00-09:05, 16:10-16:34, 19:16-19:34, 21:16-21:33). The Phase 4 fill simulator filled
+  them; it now refuses (Deribit accepts no new order on a locked book). **The rough paper
+  service's only trade (20 Nov 09:00) filled while both its books were locked**: it could not
+  have happened. It doesn't count (rough); the service is unchanged.
+- **Absurd quotes after a lock:** 20 Nov 21:34 the 4 Dec 62,000 call was offered at 2,420
+  (mark 941). A stop on bid/ask would have paid 2,060 a BTC to close a 2,000-wide spread.
+- **ATM IV jumps** for a minute at some 08:00 expiries and after locks (`docs/later.md`).
+- **Decimal precision** (made-up data): a tiny mark rounded equity at 28 digits and the
+  reconciliation stopped the run; runs now use 60.
+- **Faster reads:** the Phase 4 exercise gave the same result hash (`95b0db2f…7e2608`), 52 s
+  instead of 134 s (checked before the new holdings records joined the hash).
+
+**First run** (`research/phase5_report.md`, `docs/results.md`; with the proposed definitions;
+**not a result**): split 8 train (14-21 Nov) / 3 validation (22-24) / 3 locked test (25-27);
+v1 closed nothing in the locked test. Earliest the test can count: **13 Apr 2027**; at the rate
+so far (3 closed spreads in 14 days) about 27 Feb 2028. All 14 days: v1 -469.96 USDC (3 bear
+calls: 2 take profits, 1 stop; at mark +28.85, fees 279.51, slippage 219.30) against no trade
+0 and the same entries held to expiry +1,047.31. BTC stayed below its 20-day average, so v1
+could only sell calls; whenever a spread passed every rule it was the only one.
+
+**Waiting for Damian: definitions the brief and earlier decisions don't settle** (each a
+setting, marked PROPOSED; recommendations as built):
+
+1. **When "no trade" wins and what the ranking assumes:** outcomes lognormal at 30-day realised
+   vol, no drift; trade only if expected P&L is positive, rank by E - ES. (A score that must be
+   positive never trades: a credit spread's 97.5% ES is nearly its whole maximum loss. Checked:
+   0 trades in 14 days.)
+2. **Exits on bad quotes:** the stop judged on Deribit's mark (filled at bid/ask) and no exit
+   above the width; a long leg nobody bids for is left to expire while the short is bought back.
+3. **Rule details:** the shock filter's 24-hour comparison; a time exit's thesis judged by the
+   index against the short strike at the exit; no second entry into an open spread's strikes.
+4. **Set A and variants** as in `docs/strategies.md`.
+5. **Set B** as in `docs/strategies.md`.
 
 ## Status check and the Phase 2B gate (27 Nov 2026)
 
@@ -1191,10 +1250,9 @@ Decisions made during Phase 0 (9 Nov):
 
 ## Next
 
-1. Phase 5 (strategies and evaluation): the build, in a fresh conversation (decisions recorded
-   27 Nov 2026): candidate generator, selector, benchmarks, metrics, attribution, stress tests,
-   split and `docs/results.md`. Gate: "not enough data yet" until the locked test holds 20
-   closed v1 trades over at least a month (earliest about 13 Apr 2027).
+1. Phase 5: Damian's answers to the five groups of proposed definitions (section "Phase 5");
+   apply them, re-run `research/phase5_report.py` and `phase5_checks.py`, Prompt V, record the
+   gate ("not enough data yet", earliest 13 Apr 2027). Then Prompt 8.
 2. Dates: Tue 1 Dec about 03:09 UTC the first monthly restore test; Thu 3 Dec 20 days of our
    own 08:00 index closes (the trend average then needs no delivery prices); Sun 13 Dec 30
    days (realised vol likewise); 31 Jan 2027 Deribit's 0% maker promotion on non-Friday USDC

@@ -52,7 +52,21 @@ uv run python research/phase4_gate.py                        # the Phase 4 gate 
 Every recorded minute is processed, including the first minute after a gap, so a take profit
 or stop is never skipped because the service was down (rough shortcut 14). Strategies see only
 `MarketState` and `PortfolioView` and return `Ticket`s (`optlab.domain.orders`); they never see
-the books, the fill simulator or the gateway.
+the books, the fill simulator or the gateway. The view lists open and closed position groups and
+lets a strategy ask which limits a ticket would break (`PortfolioView.check`), which books and
+logs nothing: the gateway still checks every ticket sent.
+
+Added in Phase 5:
+
+- `run_many` runs several backtests over the same data and period in one pass. Each keeps its
+  own books, gateway and strategy; only the market read at each minute is shared, and each
+  result hash is what the run would give alone (a test checks it).
+- Each minute records every open position's market (mark, forward, IV, bid, ask), and a closed
+  one once more, for P&L attribution and stress tests. These rows are part of the result hash,
+  so hashes differ from Phase 4's.
+- Amounts are worked with 60 significant digits during a run: with Python's default 28, a tiny
+  mark beside a 100,000 equity rounded the books and the reconciliation stopped the run (found
+  on made-up data).
 
 ## Fills (`optlab.simulator.fills`)
 
@@ -65,6 +79,9 @@ the books, the fill simulator or the gateway.
 - Amounts are floored to the instrument's minimum trade amount (0.01 BTC for BTC_USDC
   options).
 - A leg with no price on its side, or no size, leaves the ticket unfilled.
+- A leg whose book Deribit shows as locked or halted leaves the ticket unfilled: new orders are
+  not accepted there, whatever quotes are still shown (added 28 Nov 2026, after finding such
+  minutes in the recorded week, for example 20 Nov 09:00 to 09:05 UTC).
 
 **Simplifications:** no latency (the fill is at the same minute's quote), no slippage beyond
 the bid-ask spread, no market impact, no queue position. The fill's mid and mark are recorded,
@@ -187,6 +204,7 @@ Phase 8 compares this estimate with what testnet charges.
 
 - The inverse book (BTC-denominated premiums): the main book is BTC_USDC; the engine refuses
   another currency.
-- Strategies: Phase 4 has only `smoke` (one ATM call held to expiry), `no_trade` and `exercise`
-  (random trades for the gate tests, results meaningless). The v1 rules, benchmarks, metrics and
-  attribution are Phase 5.
+
+The strategies are described in `docs/strategies.md`: `smoke`, `no_trade` and `exercise`
+(Phase 4's checks), and `v1`, its variants and the Set B benchmarks (Phase 5), with the metrics,
+attribution, stress tests and reports.

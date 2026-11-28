@@ -13,8 +13,8 @@ exit has filled, the rest is closed whatever the price does next), then at most 
 8. the selector ranks them (``optlab.selector.fixed``); the best the risk limits allow is sent.
 
 ``V1Variant`` switches single parts off or swaps them, for the benchmarks and hypotheses. The
-strategy counts why each minute traded nothing (``blocked``) and why candidates failed
-(``failures``), for the report.
+strategy counts why each minute traded nothing (``blocked``), why candidates failed
+(``failures``) and how many passed in each screened minute (``choices``), for the report.
 """
 
 from collections import Counter
@@ -91,6 +91,7 @@ class V1Strategy:
         )
         self.blocked: Counter[str] = Counter()  # why a minute opened nothing (or "entered")
         self.failures: Counter[str] = Counter()  # candidate failures, in minutes screened
+        self.choices: Counter[int] = Counter()  # screened minutes by number of passing spreads
         self._shock: ShockFilter | None = None
         self._size: dict[str, Decimal] = {}  # each spread's size when first seen
         self._side: dict[str, Side] = {}
@@ -241,6 +242,7 @@ class V1Strategy:
                     rules.one_open_spread_per_strikes and frozenset((c.short, c.long)) in open_pairs
                 )
             ]
+        self.choices[sum(len(passing) for passing in found.values())] += 1
         if not any(found.values()):
             return self._no("no candidate")
         context = SelectionContext(ts, float(row.index), row.rv_30d, self.fees)
