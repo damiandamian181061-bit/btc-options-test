@@ -26,8 +26,9 @@ Phase 8 · Paper trading on testnet: **next** (Prompt 8), in a fresh conversatio
 answered (below). Before the deploy Damian creates a Deribit testnet account and API key and a
 healthchecks.io check by hand.
 
-**Damian's Phase 8 decision (28 Nov 2026, about 11:10 UTC; add-on c, option 1, the
-recommendation: "Yes, option 1"): production prices decide and book; testnet executes a copy.**
+**Damian's Phase 8 decision (28 Nov 2026, by 20:05 UTC; asked about 11:00 UTC; add-on c,
+option 1, the recommendation: "Yes, option 1"): production prices decide and book; testnet
+executes a copy.**
 
 - v1 decides on the recorder's production snapshots, through the same code as the backtests.
 - The paper ledger books every fill at that minute's production bid/ask, as the backtest does.
