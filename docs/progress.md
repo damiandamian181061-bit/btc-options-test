@@ -22,9 +22,29 @@ questions. A phase ends only when its gate passes, with the evidence recorded he
 
 ## Current phase
 
-Phase 8 · Paper trading on testnet: **next** (Prompt 8). Before building, Damian answers how
-testnet's order book is handled against the recorded production prices (add-on c), and creates
-a Deribit testnet account and API key and a healthchecks.io check by hand.
+Phase 8 · Paper trading on testnet: **next** (Prompt 8), in a fresh conversation. Add-on c is
+answered (below). Before the deploy Damian creates a Deribit testnet account and API key and a
+healthchecks.io check by hand.
+
+**Damian's Phase 8 decision (28 Nov 2026, about 11:10 UTC; add-on c, option 1, the
+recommendation: "Yes, option 1"): production prices decide and book; testnet executes a copy.**
+
+- v1 decides on the recorder's production snapshots, through the same code as the backtests.
+- The paper ledger books every fill at that minute's production bid/ask, as the backtest does.
+  "Matches the replay" (the Phase 8 gate) means the same entries, exits and sizes at the same
+  minutes, and the same ledger, as `optlab-backtest` over the same days; every difference
+  explained.
+- The same orders also go to Deribit testnet, at the production prices. Testnet's own fills go
+  into a second ledger, reconciled every hour with testnet's positions (a mismatch alerts). The
+  gap between the two ledgers is reported, and never feeds back into a decision.
+- Why: testnet is a test environment. On 28 Nov about 10:50 UTC (public API, no key) most of its
+  BTC_USDC option quotes copied production's, but some were far off (25 Dec 40,000 put: 495 /
+  4,240 on testnet, 190 / 205 in production), and its marks were a median 3.9% from
+  production's, more than 3 times off for 10% of the 612 options listed on both. Deciding on
+  testnet prices would test testnet, not v1.
+- Rejected: option 2 (testnet's fills are the ledger: the replay can't match whenever testnet
+  fills differently, since exits depend on the entry credit) and option 3 (testnet's prices
+  decide and fill: the replay on recorded production prices can't match by design).
 
 Phase 5 · Strategies and evaluation: **gate passed on 28 Nov 2026 with "not enough data yet"**
 (earliest 13 Apr 2027; section below). The report re-runs monthly as the recording grows.
@@ -1287,9 +1307,10 @@ Decisions made during Phase 0 (9 Nov):
 
 ## Next
 
-1. Phase 8 (Prompt 8, testnet paper trading): Damian's answer on testnet prices (add-on c); his
-   testnet account and API key in the server's `.env`, and a healthchecks.io check; then the
-   build, the deploy (with his yes) and 7 days of running.
+1. Phase 8 (Prompt 8, testnet paper trading), in a fresh conversation: add-on c answered
+   (option 1, above). Build tests first; Damian's testnet account and API key in the server's
+   `.env`, and a healthchecks.io check; the deploy (with his yes); the kill-switch test while he
+   watches; then 7 days of running.
 2. Phase 5 monthly re-run (`research/phase5_report.py` after syncing the new days); re-read the
    FOMC calendar each time.
 3. Dates: Tue 1 Dec about 03:09 UTC the first monthly restore test; Thu 3 Dec 20 days of our
