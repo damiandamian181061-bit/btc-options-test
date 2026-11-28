@@ -18,6 +18,8 @@ uv run python research/phase4_gate.py                        # the Phase 4 gate 
 - **Config:** a YAML file in `configs/backtests/` loaded into `BacktestConfig`: the period
   (UTC, end exclusive), the strategy and its parameters, the risk limits
   (`configs/risk/<name>.yaml`), a fee multiplier (1; Phase 5 runs 0.5 to 3) and a seed.
+- **Commands** (Phase 8): a config may carry dated `controls` (`kill`, `resume`), applied at
+  the first minute at or after each; the paper service's replay uses them (`docs/paper.md`).
 - **Run record:** every run saves its whole config and its hash, the git commit (and whether
   the checkout had uncommitted changes), the dataset hash (SHA-256 over each exported day's
   dataset version, from the manifests) and the seed, plus a **result hash**: SHA-256 over every
@@ -156,7 +158,8 @@ if:
 
 | Rule | Limit (v1) |
 | --- | --- |
-| Kill switch | 10% drawdown from peak equity: no new trades until reviewed |
+| Kill switch | 10% drawdown from peak equity: no new trades until reviewed (`resume`, Phase 8) |
+| Manual kill switch | Damian's command (Phase 8): no new trades until resumed |
 | Daily loss limit | a 3% loss within the UTC day (cut at 00:00): no new trades that day |
 | Maintenance margin | margin balance below maintenance margin: no new trades |
 | Maximum loss of the group | at most 2% of equity |

@@ -28,6 +28,7 @@ def test_every_service_table_has_an_expected_fingerprint() -> None:
         schema.ROUGH_TABLES,
         schema.SURFACE_TABLES,
         schema.BACKTEST_TABLES,
+        schema.PAPER_TABLES,
         EXPORT_TABLES,
     )
     for tables in lists:
@@ -48,20 +49,21 @@ def test_expected_fingerprints_match_the_head_migration(database_url: str) -> No
         ]
         assert set(tables) == set(schema.EXPECTED)
         assert schema.fingerprints(conn, tables) == schema.EXPECTED
-        assert schema.revision(conn) == "0005"
+        assert schema.revision(conn) == "0006"
         for tables_ in (schema.RECORDER_TABLES, EXPORT_TABLES, schema.SURFACE_TABLES):
-            assert schema.check(conn, tables_, "test") == "0005"
+            assert schema.check(conn, tables_, "test") == "0006"
 
 
 @pytest.mark.db
 def test_older_revision_runs_what_it_has(empty_database_url: str) -> None:
-    """At 0003 (before the surface tables) the recorder, export and paper service are fine; the
-    surface worker is not."""
+    """At 0003 (before the surface tables) the recorder and the rough paper service are fine;
+    the surface worker is not, nor the export, which backs up the Phase 8 ledgers too."""
     command.upgrade(alembic_config(empty_database_url), "0003")
     with psycopg.connect(empty_database_url) as conn:
         assert schema.revision(conn) == "0003"
         schema.check(conn, schema.RECORDER_TABLES, "the recorder")
-        schema.check(conn, EXPORT_TABLES, "the export")
+        with pytest.raises(schema.SchemaMismatchError, match="paper_runs: missing"):
+            schema.check(conn, EXPORT_TABLES, "the export")
         schema.check(conn, (*schema.VIEW_TABLES, *schema.ROUGH_TABLES), "the paper service")
         with pytest.raises(schema.SchemaMismatchError, match="vol_surface: missing"):
             schema.check(conn, schema.SURFACE_TABLES, "the surface worker")
@@ -73,7 +75,7 @@ def test_a_changed_table_is_refused(database_url: str) -> None:
         conn.execute("ALTER TABLE option_quotes ADD COLUMN extra integer")
         with pytest.raises(schema.SchemaMismatchError, match=r"option_quotes: changed") as e:
             schema.check(conn, schema.RECORDER_TABLES, "the recorder")
-        assert "revision '0005'" in str(e.value)
+        assert "revision '0006'" in str(e.value)
         # Services that don't use the table are not affected.
         schema.check(conn, schema.SURFACE_TABLES, "the surface worker")
         conn.execute("ALTER TABLE delivery_prices DROP CONSTRAINT delivery_prices_pkey")
@@ -86,4 +88,4 @@ def test_check_url_exits_with_the_reason(database_url: str) -> None:
         conn.execute("DROP TABLE features")
     with pytest.raises(SystemExit, match="features: missing"):
         schema.check_url(database_url, schema.SURFACE_TABLES, "the surface worker")
-    assert schema.check_url(database_url, schema.RECORDER_TABLES, "the recorder") == "0005"
+    assert schema.check_url(database_url, schema.RECORDER_TABLES, "the recorder") == "0006"

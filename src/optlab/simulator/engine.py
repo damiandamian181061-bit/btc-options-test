@@ -21,7 +21,7 @@ own books, gateway and strategy, and only the market read at each minute is shar
 result is exactly what it would be alone.
 """
 
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal, localcontext
 from pathlib import Path
@@ -35,7 +35,7 @@ from optlab.ledger.journal import Journal
 from optlab.market_data.view import MarketDataSource, MarketDataView, snapshot_times
 from optlab.risk.gateway import RiskContext, RiskEvent, RiskGateway, Valuation
 from optlab.risk.limits import RiskConfig, load_risk_config
-from optlab.simulator.config import BacktestConfig
+from optlab.simulator.config import BacktestConfig, Control
 from optlab.simulator.fees import FeeSchedule, funding_payment, funding_rate, load_fees
 from optlab.simulator.fills import TicketFill, fill_ticket
 from optlab.simulator.groups import Group
@@ -121,6 +121,7 @@ class Backtest:
     equity: list[EquityRecord] = field(init=False, default_factory=list)
     events: list[RiskEvent] = field(init=False, default_factory=list)
     holdings: list[HoldingRecord] = field(init=False, default_factory=list)
+    pending: list[Control] = field(init=False, default_factory=list)  # not applied yet
     _held: set[str] = field(init=False, default_factory=set)  # open at the last record
 
     def __post_init__(self) -> None:
@@ -131,6 +132,7 @@ class Backtest:
         self._strategy = self.strategy or make_strategy(s.name, s.params, self.config.seed)
         self.books = Books(risk.starting_equity, risk.currency, self.config.start_ms)
         self.gateway = RiskGateway(risk, self._fees)
+        self.pending = sorted(self.config.controls, key=lambda c: c.at_ms)
         self._next_group = 0
         self._next_fill = 0
 
@@ -156,8 +158,29 @@ class Backtest:
         result.result_hash = result_hash(result.sections())
         return result
 
+    def add_control(self, control: Control) -> None:
+        """A command that arrived while running (the paper service): applied at the first
+        minute processed from now that is at or after its time."""
+        self.pending.append(control)
+        self.pending.sort(key=lambda c: c.at_ms)
+
+    def _controls(self, ts_ms: int) -> None:
+        while self.pending and self.pending[0].at_ms <= ts_ms:
+            control = self.pending.pop(0)
+            act = self.gateway.kill if control.action == "kill" else self.gateway.resume
+            self.events.extend(act(ts_ms, control.reason))
+
+    def step(self, state: MarketState) -> None:
+        """Process one snapshot minute: the same step a backtest takes."""
+        self._step(state)
+
+    def group_records(self) -> list[GroupRecord]:
+        """Every trade so far, as the run's result records them."""
+        return [self._group_record(g) for g in self.groups.values()]
+
     def _step(self, state: MarketState) -> None:
         self._remember(state)
+        self._controls(state.ts_ms)
         self._settle(state)
         self._fund(state)
         m = self._measure(state)
@@ -377,7 +400,7 @@ class Backtest:
             equity=m.rec.equity,
             positions={n: p.qty for n, p in self.books.open_positions().items()},
             groups=[self._group_view(g) for g in self.groups.values() if g.is_open],
-            can_open=not (s.killed or s.halted_day == day or s.margin_short),
+            can_open=not (s.manual_kill or s.killed or s.halted_day == day or s.margin_short),
             history=[self._group_view(g) for g in self.groups.values() if not g.is_open],
             check=lambda ticket: self._check(ticket, state),
         )
@@ -532,21 +555,25 @@ def run_many(backtests: Sequence[Backtest]) -> list[BacktestResult]:
             cfg.end_ms,
         ):
             raise ValueError("runs in one pass must share their data source and the same period")
-    source = first.source
-    cache = InstrumentCache()
-    skips = sorted(source.skip_periods(cfg.start_ms, cfg.end_ms))
     minutes = 0
     # Wide enough that no sum or product of recorded prices and sizes is ever rounded, so the
     # books stay exact (divisions are rounded on purpose, optlab.domain.money).
     with localcontext() as context:
         context.prec = PRECISION
-        for t in snapshot_times(source, cfg.start_ms, cfg.end_ms - 1, skip_flagged=False):
-            flagged = any(s <= t < e for s, e in skips)
-            state = _load_state(MarketDataView(source, as_of=t), cache, flagged=flagged)
+        for state in market_minutes(first.source, cfg.start_ms, cfg.end_ms):
             for bt in backtests:
                 bt._step(state)
             minutes += 1
         return [bt._result(minutes) for bt in backtests]
+
+
+def market_minutes(source: MarketDataSource, start_ms: int, end_ms: int) -> Iterator[MarketState]:
+    """The snapshot minutes of [start, end) as a run sees them, flagged ones marked."""
+    cache = InstrumentCache()
+    skips = sorted(source.skip_periods(start_ms, end_ms))
+    for t in snapshot_times(source, start_ms, end_ms - 1, skip_flagged=False):
+        flagged = any(s <= t < e for s, e in skips)
+        yield _load_state(MarketDataView(source, as_of=t), cache, flagged=flagged)
 
 
 def run_backtest(

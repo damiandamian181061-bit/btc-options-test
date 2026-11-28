@@ -23,9 +23,9 @@ from typing import Any
 import psycopg
 
 # sha256 of each table's columns and constraints (see ``describe``), first 16 hex digits, at
-# the head migration (0005). Unchanged since a table's own migration: 0001 recorder tables,
+# the head migration (0006). Unchanged since a table's own migration: 0001 recorder tables,
 # 0002 data platform, 0003 rough paper and host_boots, 0004 surface, 0005 backtest results and
-# risk_events.
+# risk_events (its run_id rule changed in 0006), 0006 the paper service's two ledgers.
 EXPECTED: dict[str, str] = {
     "backtest_equity": "666641f6fe1d9f20",
     "backtest_fills": "e91bc2ae77679531",
@@ -43,13 +43,27 @@ EXPECTED: dict[str, str] = {
     "instruments": "bc3a74ab65b76377",
     "option_quotes": "dade0c1edbf153be",
     "option_trades": "e73f76098ad54202",
+    "paper_controls": "17611f9910989acb",
+    "paper_equity": "37747eddbf22f3c9",
+    "paper_fills": "499fcfe3b51a154c",
+    "paper_groups": "074238ae25dcb4c1",
+    "paper_holdings": "27a8bcd438a678a9",
+    "paper_minutes": "85211d5f663df65e",
+    "paper_orders": "4f5b11c109d0b40b",
+    "paper_positions": "97c83c947df64781",
+    "paper_runs": "d33ef795ae149f29",
+    "paper_signals": "ebdd34ae4904b7e4",
+    "paper_status": "6640daabbd8764de",
     "recorder_status": "c7fd62709a09de1f",
-    "risk_events": "dbb005dfdfd55e96",
+    "risk_events": "e8172e2a41a042c2",
     "rough_decisions": "3d0fd6efe7e7b4d4",
     "rough_equity": "ca4c52336dc64d8e",
     "rough_fills": "e320031a207d96a7",
     "rough_runs": "979ac80d883df744",
     "rough_spreads": "cc7840d2e6f89634",
+    "testnet_checks": "9d181bff5e279bff",
+    "testnet_orders": "cfbd90c47fde9464",
+    "testnet_trades": "8581ec5ae2e9e79b",
     "underlying_ticks": "e1706d0cc561f40e",
     "vol_expiries": "1141b37703200a01",
     "vol_surface": "b5c58b49bbb2fc59",
@@ -89,6 +103,24 @@ BACKTEST_TABLES: tuple[str, ...] = (
     "backtest_positions",
     "backtest_equity",
     "backtest_groups",
+    "risk_events",
+)
+# The paper service's two ledgers and its commands (Phase 8).
+PAPER_TABLES: tuple[str, ...] = (
+    "paper_runs",
+    "paper_minutes",
+    "paper_signals",
+    "paper_orders",
+    "paper_fills",
+    "paper_positions",
+    "paper_equity",
+    "paper_holdings",
+    "paper_groups",
+    "paper_controls",
+    "paper_status",
+    "testnet_orders",
+    "testnet_trades",
+    "testnet_checks",
     "risk_events",
 )
 

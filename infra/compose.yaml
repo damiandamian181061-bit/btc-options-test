@@ -17,6 +17,8 @@ x-app: &app
   build:
     context: ..
     dockerfile: infra/docker/Dockerfile
+    args:
+      GIT_COMMIT: ${GIT_COMMIT:-unknown}
   restart: unless-stopped
   init: true
   depends_on:
@@ -130,6 +132,24 @@ services:
       DERIBIT_ENV: ${DERIBIT_ENV:-public}
     mem_limit: 512m
     stop_grace_period: 30s
+
+  # Phase 8 paper service: v1 run forward on the recording, copied to Deribit TESTNET
+  # (optlab.execution.service). The only service with testnet keys and the only one that may
+  # send an order, to test.deribit.com only; DERIBIT_ENV is fixed to test here, whatever .env
+  # says. Publishes no port. Kill switch: infra/kill-switch "reason".
+  paper-v1:
+    <<: *app
+    command: ["optlab-paper", "run"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?DATABASE_URL must be set in .env}
+      LIVE_TRADING: ${LIVE_TRADING:-false}
+      TRADING_MODE: ${TRADING_MODE:-paper}
+      DERIBIT_ENV: test
+      DERIBIT_TESTNET_CLIENT_ID: ${DERIBIT_TESTNET_CLIENT_ID:-}
+      DERIBIT_TESTNET_CLIENT_SECRET: ${DERIBIT_TESTNET_CLIENT_SECRET:-}
+      HC_PING_URL_PAPER: ${HC_PING_URL_PAPER:-}
+    mem_limit: 768m
+    stop_grace_period: 60s
 
   # Phase 3 surface worker: forwards, smiles, the volatility surface and the features of both
   # books, every minute, into vol_expiries, vol_surface and features. Reads the recorded data

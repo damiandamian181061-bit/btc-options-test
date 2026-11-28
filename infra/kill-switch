@@ -1,0 +1,13 @@
+#!/bin/sh
+# The paper service's kill switch, one command on the server:
+#   infra/kill-switch "why"
+# Blocks new spreads (exits keep running) and cancels every open testnet order. Runs in a
+# one-off container, so it works even if the paper service is stopped. Undo with:
+#   infra/dc exec -T paper-v1 optlab-paper resume "why"
+set -eu
+if [ "$#" -ne 1 ] || [ -z "$1" ]; then
+    echo 'usage: infra/kill-switch "why"' >&2
+    exit 2
+fi
+cd "$(dirname "$0")/.."
+exec infra/dc run --rm --no-deps -T paper-v1 optlab-paper kill "$1" </dev/null

@@ -192,3 +192,17 @@ it: its only trade (20 Nov 09:00 UTC) filled at quotes Deribit showed while both
 | 12 | Global data flags computed at the decision minute block every entry | `optlab.market_data.flags` |
 | 13 | Option flags block spreads using the option; the expiry future's flags block the expiry | `optlab.market_data.flags`, `optlab.strategy.spreads` |
 | 18 | Exit checks on quotes that can fill, with protection against absurd quotes | `optlab.strategy.exits` |
+
+## Phase 8 status (28 Nov 2026)
+
+The paper service replacing the rough one is **built and tested on made-up data**
+(`docs/paper.md`); it is not deployed yet. The rough paper service keeps running unchanged
+until Damian decides about it after the deploy.
+
+| # | Replacement, built in Phase 8 | Where |
+| --- | --- | --- |
+| 16 | Combo order first, then legs (protective leg first), on Deribit testnet | `optlab.execution.copier` |
+| 24 | Kill switch on the server, one command, with resume (`infra/kill-switch`) | `optlab.execution.service`, `optlab.risk.gateway` |
+| 25 | Testnet's margin recorded hourly beside our Standard Margin estimate | `optlab.execution.reconcile`, `testnet_checks` |
+| 26 | The paper and testnet ledgers are in the nightly R2 export | `optlab.market_data.export` |
+| 27 | A healthchecks.io ping for the paper service (`HC_PING_URL_PAPER`) | `optlab.execution.service` |

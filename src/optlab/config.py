@@ -52,6 +52,7 @@ class Settings(BaseSettings):
     hc_ping_url_recorder: SecretStr | None = None
     hc_ping_url_backup: SecretStr | None = None
     hc_ping_url_disk: SecretStr | None = None
+    hc_ping_url_paper: SecretStr | None = None
 
     # Cloudflare Tunnel for the public dashboard (Phase 6).
     cloudflare_tunnel_token: SecretStr | None = None

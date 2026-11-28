@@ -18,6 +18,18 @@ class StrategyConfig(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
 
 
+class Control(BaseModel):
+    """A dated command from Damian (Phase 8): ``kill`` blocks new entries and leaves exits
+    running; ``resume`` lifts it, and any drawdown stop. Applied at the first minute at or after
+    ``at_ms``, so a replay acts at the same minute as the paper service did."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    at_ms: int
+    action: Literal["kill", "resume"]
+    reason: str = ""
+
+
 class BacktestConfig(BaseModel):
     """One backtest. Saved whole with every run (``backtest_runs.config``)."""
 
@@ -33,6 +45,7 @@ class BacktestConfig(BaseModel):
     fee_multiplier: Decimal = Decimal(1)  # cost sensitivity (Phase 5: 0.5 to 3)
     seed: int = 0
     skip_flagged_minutes: bool = True  # no decisions in minutes the data checks marked to skip
+    controls: tuple[Control, ...] = ()  # Damian's kill and resume commands, if any
 
     @field_validator("start", "end")
     @classmethod

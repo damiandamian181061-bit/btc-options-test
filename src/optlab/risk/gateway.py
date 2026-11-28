@@ -8,6 +8,7 @@ always work.
 
 Opening tickets are checked for, in order:
 
+0. Damian's kill switch (Phase 8: ``kill`` until ``resume``);
 1. the kill switch (10% drawdown from peak equity: no new trades until Damian reviews);
 2. the daily loss limit (3% loss within the UTC day, cut at 00:00: no new trades that day);
 3. a maintenance-margin shortfall (no new trades while margin balance < maintenance margin);
@@ -85,7 +86,8 @@ class RiskState:
     day: date | None = None
     day_start_equity: Decimal | None = None
     halted_day: date | None = None
-    killed: bool = False
+    killed: bool = False  # the drawdown kill switch
+    manual_kill: bool = False  # Damian's own kill switch (Phase 8)
     margin_short: bool = False
 
 
@@ -149,6 +151,35 @@ class RiskGateway:
             )  # fmt: skip
         return events
 
+    # ------------------------------------------------------------------ Damian's commands
+
+    def kill(self, ts_ms: int, reason: str) -> list[RiskEvent]:
+        """Damian's kill switch: no new entries until ``resume``. Closes are never blocked."""
+        if self.state.manual_kill:
+            return []
+        self.state.manual_kill = True
+        detail = f"kill switch on ({reason or 'no reason given'}): no new trades until resumed"
+        return [RiskEvent(ts_ms, "manual kill switch", "triggered", detail)]
+
+    def resume(self, ts_ms: int, reason: str) -> list[RiskEvent]:
+        """Lift the manual kill switch and any drawdown stop. After a drawdown stop the peak
+        restarts from equity at this minute (Damian, 28 Nov 2026), or it would fire again at
+        once. The daily loss limit is its own rule and still ends at 00:00 UTC."""
+        s = self.state
+        why = reason or "no reason given"
+        events: list[RiskEvent] = []
+        if s.manual_kill:
+            s.manual_kill = False
+            events.append(RiskEvent(ts_ms, "manual kill switch", "cleared", f"resumed ({why})"))
+        if s.killed:
+            s.killed = False
+            s.peak_equity = None  # the next on_minute sets it to the equity then
+            events.append(
+                RiskEvent(ts_ms, "kill switch", "cleared",
+                          f"resumed ({why}): the peak restarts from equity now")
+            )  # fmt: skip
+        return events
+
     # ------------------------------------------------------------------ tickets
 
     def check(
@@ -167,6 +198,8 @@ class RiskGateway:
             out.append(RiskEvent(ctx.ts_ms, rule, "rejected", detail, ticket_id, gid, value, limit))
 
         day = ms_to_datetime(ctx.ts_ms).date()
+        if s.manual_kill:
+            reject("manual kill switch", "your kill switch is on: no new trades until resumed")
         if s.killed:
             reject("kill switch", "the 10% drawdown kill switch is on: no new trades")
         if s.halted_day == day:

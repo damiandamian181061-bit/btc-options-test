@@ -31,6 +31,10 @@ RUN uv sync --locked --no-dev --group dashboard --no-install-project
 COPY src ./src
 RUN uv sync --locked --no-dev --group dashboard --no-editable
 
+# The commit the image was built from, recorded with each paper run (infra/dc sets it).
+ARG GIT_COMMIT=unknown
+ENV GIT_COMMIT=$GIT_COMMIT
+
 # Settings files (data-quality thresholds) and the Streamlit pages.
 COPY configs ./configs
 COPY apps/dashboard ./apps/dashboard

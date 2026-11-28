@@ -30,7 +30,10 @@ class RunInfo:
 
 
 def config_hash(config: BacktestConfig) -> str:
-    text = json.dumps(config.model_dump(mode="json"), sort_keys=True, separators=(",", ":"))
+    data = config.model_dump(mode="json")
+    if not data["controls"]:  # runs without commands keep the hash they had before Phase 8
+        del data["controls"]
+    text = json.dumps(data, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(text.encode()).hexdigest()
 
 

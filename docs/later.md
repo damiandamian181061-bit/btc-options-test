@@ -73,6 +73,12 @@ could pick it up.
   The volatility and shock filters read it. A tighter quote filter, or the median of a few
   minutes, would need its own check against Deribit's mark IVs before it changed the signal.
   Any phase before the locked test counts.
+- **Recorder drops expiring options' tickers just after 08:00** (found 28 Nov, Phase 8). From
+  08:00:00 UTC on expiry day Deribit sends `estimated_delivery_price` as a string for the
+  expiring instruments, which the decoder refuses: about 400 to 2,200 `decode errors` a day
+  (4,410 since the 25 Nov restart, seen in the recorder's status line). Only instruments that
+  have just expired are affected; settlement uses `get_delivery_prices`. Accept the string
+  (store nothing for it) at a deploy that restarts the recorder anyway.
 - **Outcome distribution for the ranking** (Phase 5). The objective prices outcomes as
   lognormal at realised vol, which understates BTC's tails. Phase 7's tail model and Phase 10's
   forecasts are the planned replacements.

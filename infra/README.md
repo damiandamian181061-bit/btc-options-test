@@ -3,8 +3,9 @@
 - `server-setup.md`: how to create and harden the server from scratch (the reboot policy is in
   section 6), how to run the recorder on it (section 14), the data platform (section 15) and
   the rough paper service (section 16).
-- `compose.yaml`: the services (`db`, `recorder`, `health`, `jobs`, `dashboard`, and the
-  ROUGH `paper` service). Run it through `dc`.
+- `compose.yaml`: the services (`db`, `recorder`, `health`, `jobs`, `dashboard`, the ROUGH
+  `paper` service, `surface`, and the testnet paper service `paper-v1`). Run it through `dc`.
+- `kill-switch`: `infra/kill-switch "why"` stops new paper spreads (docs/paper.md).
 - `restore-test`, `restore-test.compose.yaml`: the restore test, in its own throwaway Compose
   project; `systemd/` runs it monthly.
 - `dc`: `docker compose` with the repo's `.env`; refuses `config`, which would print secrets.

@@ -22,9 +22,21 @@ questions. A phase ends only when its gate passes, with the evidence recorded he
 
 ## Current phase
 
-Phase 8 · Paper trading on testnet: **next** (Prompt 8), in a fresh conversation. Add-on c is
-answered (below). Before the deploy Damian creates a Deribit testnet account and API key and a
-healthchecks.io check by hand.
+Phase 8 · Paper trading on testnet: **built, not deployed** (28 Nov 2026, laptop; "Phase 8"
+below). Add-on c is answered. Before the deploy Damian creates a Deribit testnet account and
+API key and a healthchecks.io check by hand.
+
+**Damian's Phase 8 execution rules (28 Nov 2026, about 20:30 UTC; asked before the build, each
+recommendation accepted):**
+
+1. **The testnet copy:** a combo order first; what doesn't fill goes leg by leg, the protective
+   leg first, so testnet never holds an unhedged short, an unmatched long sold straight back.
+   Entries tried once (none if the service is late); exits retried each minute until testnet is
+   flat. Limit orders at production prices.
+2. **The kill switch** blocks new entries only; take profit, stop loss and time exits keep
+   running.
+3. **Restart** by a resume command with a reason; after a drawdown stop the peak restarts from
+   equity at that moment. Both dated, and replayed.
 
 **Damian's Phase 8 decision (28 Nov 2026, by 20:05 UTC; asked about 11:00 UTC; add-on c,
 option 1, the recommendation: "Yes, option 1"): production prices decide and book; testnet
@@ -92,6 +104,42 @@ The restore test runs monthly from a systemd timer.
 
 Since 17 Nov 01:09 UTC the server also runs another of Damian's projects (Compose project
 `btc-dashboard`, not part of this repo); see "Open questions".
+
+## Phase 8 · Paper trading on testnet: built 28 Nov 2026, not deployed
+
+**Status check first (Prompt S, read-only, server clock 28 Nov 20:24 UTC):** checkout
+`3bed9c3`, database `0004`; this project's seven containers and the other project's two Up
+since 25 Nov 04:00:54, restart count 0; no restart pending or scheduled; memory 1.7 GiB
+available, disk 37%; recorder writing (5/5 connections); hourly checks clean since 09:00; backup
+of 27 Nov at 00:32 pinged OK; rough decision 28 Nov "no trade" (IV30 under RV30). **Nothing on
+the server was changed.** Found: since 18 Nov the recorder refuses expiring instruments'
+tickers just after 08:00 (`estimated_delivery_price` as text; 4,410 since 25 Nov;
+`docs/later.md`).
+
+**Built** (`docs/paper.md`; tests first):
+
+- the paper ledger as a backtest run forward (`optlab.simulator.live`, `minutes`): per-minute
+  records and hash, stored signals for restarts, data flags at the minute;
+- dated `kill` / `resume` controls in the engine and the gateway's manual kill switch;
+- the testnet client (test.deribit.com only, refuses anything else), the copy rules above
+  (`optlab.execution.copier`), the hourly check, the service and its commands
+  (`optlab-paper`), `testnet-check`, `infra/kill-switch`;
+- the gate tool `optlab-paper replay`;
+- migration `0006` (ledgers, commands, testnet orders, trades, checks; `risk_events` lets paper
+  rows name their run); the ledgers added to the nightly export; `HC_PING_URL_PAPER`; the
+  `paper-v1` service (no port, 768 MB, `DERIBIT_ENV=test`); images record their commit.
+
+Found while building: testnet nets positions per option across spreads, so a reduce-only order
+is used only when testnet's netted position shrinks (a spread's long can be another's short).
+
+Checks (about 21:15 UTC): 1,852 tests pass; ruff, format, mypy and every pre-commit hook
+clean. On a real recorded day loaded into a local database: a live minute about 0.2 s, a
+replayed minute 52 ms (a restart on day 7 replays in about 9 minutes here), memory under
+550 MB including the loader.
+
+Not verified against real testnet yet (no key): the exact shapes of combo trades and orders;
+`testnet-check --roundtrip` checks them before the run starts. Nothing on the server was
+changed.
 
 ## Phase 5 · Strategies and evaluation (27-28 Nov 2026): gate passed 28 Nov 2026
 
@@ -1308,10 +1356,10 @@ Decisions made during Phase 0 (9 Nov):
 
 ## Next
 
-1. Phase 8 (Prompt 8, testnet paper trading), in a fresh conversation: add-on c answered
-   (option 1, above). Build tests first; Damian's testnet account and API key in the server's
-   `.env`, and a healthchecks.io check; the deploy (with his yes); the kill-switch test while he
-   watches; then 7 days of running.
+1. Phase 8: built (above). Damian's testnet account and API key in the server's `.env`, and a
+   healthchecks.io check; the deploy (`infra/server-setup.md` section 18, with his yes); the
+   kill-switch test while he watches; then 7 days of running and the replay (Prompt 8G). Ask
+   about the rough paper service after the deploy.
 2. Phase 5 monthly re-run (`research/phase5_report.py` after syncing the new days); re-read the
    FOMC calendar each time.
 3. Dates: Tue 1 Dec about 03:09 UTC the first monthly restore test; Thu 3 Dec 20 days of our

@@ -588,6 +588,50 @@ infra/dc logs --tail 20 surface                         # "surface worker starti
 revision and would refuse `0004` after their next restart); `dashboard` for the new tab;
 `surface` is new; `db` and `health` are untouched.
 
+## 18. Testnet paper service (Phase 8)
+
+`paper-v1` (`optlab-paper run`, docs/paper.md) trades v1 on paper and copies it to Deribit
+**testnet**. It alone gets testnet keys, `DERIBIT_ENV` is fixed to `test` in compose.yaml, it
+publishes no port, has a 768 MB limit and `restart: unless-stopped`.
+
+**Before the deploy, by hand (Damian):**
+
+1. A testnet account and API key at **test.deribit.com** (never the real site): permissions
+   Account *read*, Trade *read and write*, Wallet *none*. USDC test funds on that account.
+2. `nano .env`: fill `DERIBIT_TESTNET_CLIENT_ID=` and `DERIBIT_TESTNET_CLIENT_SECRET=`, and
+   add `HC_PING_URL_PAPER=` with the ping URL of a new healthchecks.io check (period 10
+   minutes, grace 30 minutes: a restart replays the run before it pings again).
+
+**Deploy** (from `/srv/btc-options-lab`; outside 07:55-08:35, :05, 00:30 and 09:00 UTC;
+migrations `0005` and `0006` add tables and change only `risk_events`, which no running
+service reads, so `recorder`, `health`, `surface`, `dashboard` and `paper` keep running):
+
+```bash
+git pull --ff-only
+free -m                                                 # at least 1 GB available
+infra/dc build
+mkdir -p backups
+DUMP="backups/pre-migration-$(date -u +%Y%m%dT%H%MZ).dump"
+infra/dc exec -T db pg_dump -U optlab -d optlab -Fc </dev/null > "$DUMP"
+infra/dc exec -T db pg_restore --list < "$DUMP" | grep -c 'TABLE DATA'   # the dump reads back
+infra/dc run --rm --no-deps recorder alembic -c infra/alembic.ini upgrade head </dev/null
+infra/dc run --rm --no-deps -T paper-v1 optlab-paper testnet-check </dev/null
+infra/dc run --rm --no-deps -T paper-v1 optlab-paper testnet-check --roundtrip </dev/null
+# at hh:mm:02, just after a minute boundary:
+infra/dc up -d --no-deps jobs paper-v1                  # jobs: the export carries the ledgers
+infra/dc ps
+infra/dc logs --tail 30 paper-v1                        # "new run", then minute by minute
+```
+
+**The kill-switch test** (with the service running, Damian watching):
+
+```bash
+infra/dc run --rm --no-deps -T paper-v1 optlab-paper testnet-check --resting </dev/null
+infra/kill-switch "test"                                # "cancelled 1 open order(s)"
+infra/dc exec -T paper-v1 optlab-paper status </dev/null          # Kill switch: ON
+infra/dc exec -T paper-v1 optlab-paper resume "test done" </dev/null
+```
+
 ## If you are locked out
 
 1. **Droplet Console** (Droplet page → **Access → Launch Droplet Console**). It runs through

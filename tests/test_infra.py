@@ -14,7 +14,7 @@ def compose(name: str = "compose.yaml") -> dict[str, Any]:
     return data
 
 
-APPS = ("recorder", "health", "jobs", "dashboard", "paper", "surface")
+APPS = ("recorder", "health", "jobs", "dashboard", "paper", "surface", "paper-v1")
 R2_VARS = {"R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_ENDPOINT", "R2_BUCKET"}
 
 
@@ -42,7 +42,11 @@ def test_apps_get_only_the_settings_they_need() -> None:
     for name in APPS:
         assert env[name]["LIVE_TRADING"] == "${LIVE_TRADING:-false}"
         assert env[name]["DATABASE_URL"].startswith("${DATABASE_URL:?")
-        assert not any(k.startswith(("DERIBIT_TESTNET", "CLOUDFLARE")) for k in env[name])
+        assert not any(k.startswith("CLOUDFLARE") for k in env[name])
+        has_keys = any(k.startswith("DERIBIT_TESTNET") for k in env[name])
+        assert has_keys == (name == "paper-v1"), name  # only it may trade, and on testnet
+        if name != "paper-v1":
+            assert env[name]["DERIBIT_ENV"] == "${DERIBIT_ENV:-public}", name
     secrets = {name: {k for k in env[name] if k.startswith(("HC_", "R2_"))} for name in APPS}
     assert secrets == {
         "recorder": set(),
@@ -51,6 +55,7 @@ def test_apps_get_only_the_settings_they_need() -> None:
         "dashboard": set(),
         "paper": set(),  # the rough paper service needs no keys: it sends nothing anywhere
         "surface": set(),  # nor does the surface worker
+        "paper-v1": {"HC_PING_URL_PAPER"},
     }
     for service in services.values():
         assert "env_file" not in service  # never hand a container the whole .env
@@ -167,6 +172,37 @@ def test_the_surface_worker_has_a_memory_limit_no_port_and_no_keys() -> None:
         "TRADING_MODE",
         "DERIBIT_ENV",
     }
+
+
+def test_the_paper_service_is_fixed_to_testnet_with_no_port_and_a_memory_limit() -> None:
+    service = compose()["services"]["paper-v1"]
+    assert service["command"] == ["optlab-paper", "run"]
+    assert service["environment"]["DERIBIT_ENV"] == "test"  # whatever .env says
+    assert set(service["environment"]) == {
+        "DATABASE_URL",
+        "LIVE_TRADING",
+        "TRADING_MODE",
+        "DERIBIT_ENV",
+        "DERIBIT_TESTNET_CLIENT_ID",
+        "DERIBIT_TESTNET_CLIENT_SECRET",
+        "HC_PING_URL_PAPER",
+    }
+    assert service["mem_limit"] == "768m"
+    assert service["restart"] == "unless-stopped"
+    assert "ports" not in service
+    assert "volumes" not in service
+
+
+def test_the_kill_switch_is_one_command_that_works_with_the_service_stopped() -> None:
+    script = (INFRA / "kill-switch").read_text(encoding="utf-8")
+    assert (INFRA / "kill-switch").stat().st_mode & 0o111, "infra/kill-switch must be executable"
+    assert 'infra/dc run --rm --no-deps -T paper-v1 optlab-paper kill "$1" </dev/null' in script
+
+
+def test_images_record_the_commit_they_were_built_from() -> None:
+    dockerfile = (INFRA / "docker" / "Dockerfile").read_text(encoding="utf-8")
+    assert "ARG GIT_COMMIT=unknown" in dockerfile
+    assert "git rev-parse HEAD" in (INFRA / "dc").read_text(encoding="utf-8")
 
 
 def test_unattended_upgrades_reboot_at_0400_utc_only_when_needed() -> None:

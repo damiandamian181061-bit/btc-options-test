@@ -60,6 +60,7 @@ class TableSpec:
 
 _TS_DAY = "t.ts >= %(start)s AND t.ts < %(end)s"
 _HOUR_DAY = "t.hour_ts >= %(start)s AND t.hour_ts < %(end)s"
+_MS_DAY = "t.ts_ms >= %(start_ms)s AND t.ts_ms < %(end_ms)s"
 
 TABLES: tuple[TableSpec, ...] = (
     TableSpec("option_quotes", _TS_DAY, 't.instrument_name COLLATE "C", t.ts', by_expiry=True),
@@ -86,6 +87,39 @@ TABLES: tuple[TableSpec, ...] = (
     TableSpec("data_quality", _HOUR_DAY, "t.id"),
     TableSpec("data_quality_runs", _HOUR_DAY, "t.hour_ts"),
     TableSpec("recorder_status", _TS_DAY, 't.ts, t.run_id COLLATE "C"'),
+    # The paper service's two ledgers (Phase 8). A run and its trades are rows that change, so
+    # each day carries those alive that day, as they stand at export time.
+    TableSpec(
+        "paper_runs",
+        "t.start_ms < %(end_ms)s AND (t.ended_ms IS NULL OR t.ended_ms >= %(start_ms)s)",
+        't.run_id COLLATE "C"',
+    ),
+    TableSpec("paper_minutes", _MS_DAY, 't.run_id COLLATE "C", t.ts_ms'),
+    TableSpec("paper_orders", _MS_DAY, 't.run_id COLLATE "C", t.ts_ms, t.ticket_id, t.leg'),
+    TableSpec("paper_fills", _MS_DAY, 't.run_id COLLATE "C", t.fill_id'),
+    TableSpec("paper_positions", _MS_DAY, 't.run_id COLLATE "C", t.seq'),
+    TableSpec("paper_equity", _MS_DAY, 't.run_id COLLATE "C", t.ts_ms'),
+    TableSpec("paper_holdings", _MS_DAY, 't.run_id COLLATE "C", t.ts_ms, t.instrument'),
+    TableSpec(
+        "paper_groups",
+        "t.opened_ms < %(end_ms)s AND (t.closed_ms IS NULL OR t.closed_ms >= %(start_ms)s)",
+        't.run_id COLLATE "C", t.group_id',
+    ),
+    # A command belongs to the day it was given, and to the day it was applied.
+    TableSpec(
+        "paper_controls",
+        "(t.requested_ms >= %(start_ms)s AND t.requested_ms < %(end_ms)s) OR "
+        "(t.applied_ms >= %(start_ms)s AND t.applied_ms < %(end_ms)s)",
+        "t.id",
+    ),
+    TableSpec(
+        "risk_events",
+        "t.source = 'paper' AND t.ts_ms >= %(start_ms)s AND t.ts_ms < %(end_ms)s",
+        "t.id",
+    ),
+    TableSpec("testnet_orders", _MS_DAY, 't.label COLLATE "C"'),
+    TableSpec("testnet_trades", _MS_DAY, 't.trade_id COLLATE "C"'),
+    TableSpec("testnet_checks", _MS_DAY, 't.run_id COLLATE "C", t.ts_ms'),
 )
 TABLE_SPECS = {t.name: t for t in TABLES}
 # What the export reads, plus the table the backup records each export in.

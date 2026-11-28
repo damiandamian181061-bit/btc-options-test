@@ -187,6 +187,11 @@ class SignalStore:
         self._rows: dict[int, SignalRow] = dict(rows or {})
         self._closes: tuple[tuple[date, int], list[DailyClose]] | None = None
 
+    @property
+    def rows(self) -> Mapping[int, SignalRow]:
+        """Every row held, in the order they were given or computed."""
+        return self._rows
+
     def minutes(self, start_ms: int, end_ms: int) -> list[int]:
         """The recorded snapshot minutes in ``[start_ms, end_ms]``."""
         return self.source.snapshot_times(start_ms, end_ms)
