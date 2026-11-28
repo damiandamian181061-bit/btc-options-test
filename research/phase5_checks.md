@@ -1,6 +1,6 @@
 # Phase 5 checks: determinism and leakage on real data
 
-Run 28 Nov 2026 01:15 UTC at commit `99a95a1`. Days 2026-11-19 to 2026-11-21, dataset hash up to 2026-11-21 `bc8494e91f4842183d4cd454b1aa83d82b309ea0559e4c1ba91aade4f870afd0`; 32 runs (4219 minutes each).
+Run 28 Nov 2026 10:53 UTC at commit `87762ee` (with uncommitted changes). Days 2026-11-19 to 2026-11-21, dataset hash up to 2026-11-21 `bc8494e91f4842183d4cd454b1aa83d82b309ea0559e4c1ba91aade4f870afd0`; 32 runs (4219 minutes each).
 
 1. **Determinism:** 32 of 32 runs gave the same result hash twice: **PASS**.
 2. **Leakage** (data after 20 Nov 21:00 UTC changed): 10,261 signal minutes up to the cut **identical**, later ones changed; 32 of 32 runs identical up to the cut (65 orders, 65 fills, 65 positions, 83,680 equity, 0 risk_events, 24,456 holdings); 32 runs differ afterwards: **PASS**.

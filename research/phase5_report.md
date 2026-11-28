@@ -1,6 +1,6 @@
 # Phase 5 report: v1 against the benchmarks
 
-Generated 28 Nov 2026 01:30 UTC by `research/phase5_report.py` at commit `cb34664`. Dataset hash `2f75deb512f65e5506894dae9dac5de7d4ea2fcbceb3b12840c48825f6bb6280`. Rules: `configs/strategies/v1.yaml`; experiments: `configs/evaluation/phase5.yaml`; FOMC dates: `configs/events/fomc.yaml`.
+Generated 28 Nov 2026 10:46 UTC by `research/phase5_report.py` at commit `87762ee`. Dataset hash `2f75deb512f65e5506894dae9dac5de7d4ea2fcbceb3b12840c48825f6bb6280`. Rules: `configs/strategies/v1.yaml`; experiments: `configs/evaluation/phase5.yaml`; FOMC dates: `configs/events/fomc.yaml`.
 
 ## NOT ENOUGH DATA YET
 
@@ -270,7 +270,7 @@ Minutes in which candidates were screened: 305. With no passing spread 292; with
 | v1 entries, held to expiry | +1,047.31 | 3 / 2 | 2/2 | 0.47% | 15.03 | 0.28% |
 | v1 entries, take profit and stop only | -469.96 | 3 / 3 | 2/3 | 0.84% | -4.93 | 0.37% |
 
-## What the proposed definitions change (all full days)
+## What the other choices would change (all full days)
 
 | Run | P&L USDC | Opened / closed | Thesis met | Max DD | Sortino | ES 95 |
 | --- | --- | --- | --- | --- | --- | --- |

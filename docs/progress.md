@@ -13,7 +13,7 @@ questions. A phase ends only when its gate passes, with the evidence recorded he
 | 2B · Rough end-to-end version | End of week 1 | Paper service runs 24 h and shows its trades; shortcut list exists (results don't count yet) | **Passed** 27 Nov 2026 (first rough trade 20 Nov 09:00 UTC, closed at take profit 17:05; on the status page; Damian's option A kept the gate open until then) |
 | 3 · Pricing and surface | Week 2 | IVs and Greeks match Deribit and finite differences within agreed tolerances; golden tests match btc-vol-models; live surface on the status page | **Passed** 18 Nov 2026 (deployed 01:53 UTC; tolerances agreed and checked on 17 Nov data, all 22 checks pass; formulas and accounting signed off) |
 | 4 · Backtest engine | Weeks 2–3 | Determinism, leakage and reconciliation tests pass on a real week; hand-checked smoke trade matches | **Passed** 27 Nov 2026 on the week 14-20 Nov (determinism, leakage and reconciliation pass; smoke trade checked by Damian on a calculator) |
-| 5 · Strategies and results | Week 3 | Full report of v1 rules vs every benchmark on the locked test, after costs | Open |
+| 5 · Strategies and results | Week 3 | Full report of v1 rules vs every benchmark on the locked test, after costs | **Passed** 28 Nov 2026 with the honest answer **"not enough data yet"** (Prompt 5 accepts it): the locked test has 3 days and no closed v1 spread; earliest it can count 13 Apr 2027; re-run monthly |
 | 6 · Streamlit dashboard | Weeks 3–4, in parallel | Public site loads every page on laptop and phone; nothing on it changes the system | Open |
 | 7 · JEV challenger | Week 4 | JEV-versus-rules report on the same frozen folds, seeds and cost model | Open |
 | 8 · Testnet paper trading | Weeks 3–4, runs a week | A week of paper decisions matches its replay, every difference explained | Open |
@@ -22,10 +22,12 @@ questions. A phase ends only when its gate passes, with the evidence recorded he
 
 ## Current phase
 
-Phase 5 · Strategies and evaluation: **built and run on 14 days (28 Nov 2026)**; Damian
-accepted the five open definitions on 28 Nov ("Yes, all five"). The gate is recorded after the
-final runs on the committed code (section below). The report says "not enough data yet",
-earliest 13 Apr 2027.
+Phase 8 · Paper trading on testnet: **next** (Prompt 8). Before building, Damian answers how
+testnet's order book is handled against the recorded production prices (add-on c), and creates
+a Deribit testnet account and API key and a healthchecks.io check by hand.
+
+Phase 5 · Strategies and evaluation: **gate passed on 28 Nov 2026 with "not enough data yet"**
+(earliest 13 Apr 2027; section below). The report re-runs monthly as the recording grows.
 
 Phase 4 · Backtest engine: **gate passed on 27 Nov 2026** on the week 14-20 Nov (section
 below).
@@ -70,7 +72,39 @@ The restore test runs monthly from a systemd timer.
 Since 17 Nov 01:09 UTC the server also runs another of Damian's projects (Compose project
 `btc-dashboard`, not part of this repo); see "Open questions".
 
-## Phase 5 · Strategies and evaluation (started 27 Nov 2026)
+## Phase 5 · Strategies and evaluation (27-28 Nov 2026): gate passed 28 Nov 2026
+
+**Gate passed on 28 Nov 2026 at about 11:00 UTC with the honest answer "not enough data yet"**,
+which Prompt 5 accepts in place of a locked-test result. The locked test (25 to 27 Nov) has 3
+days and no closed v1 spread; it can count from **13 Apr 2027** at the earliest (150 recorded
+days with 20 closed v1 spreads in the last 20%), and at the trade rate so far (3 closed in 14
+days) not before about 27 Feb 2028. The full report of v1 against every benchmark, after costs,
+is built and runs: `research/phase5_report.md`, read in `docs/results.md`.
+
+Evidence (Prompt V, 28 Nov 2026, about 10:55 UTC):
+
+| Claim | Proof |
+| --- | --- |
+| The report ran on the committed code | `research/phase5_report.md` header: 10:46 UTC at `87762ee`, dataset hash `2f75deb5…f6bb6280` (13-27 Nov) |
+| "Not enough data yet", earliest 13 Apr 2027 | the report's first section; locked-test table: v1 0 spreads |
+| Determinism and leakage on real data (19-21 Nov) | `research/phase5_checks.md` at `87762ee`: 32 of 32 runs repeat; with every price after 20 Nov 21:00 changed, 10,261 signal minutes and every record up to the cut identical, all 32 runs differ after: **PASS**. Its "uncommitted changes" was only the report file written by the run before it (`git diff`: no code or config differed) |
+| The numbers did not move with the sign-off | report and checks at `99a95a1`, `cb34664` and `87762ee`: every figure and result hash identical (`git diff`: only the header lines) |
+| Tests and checks | 1,770 tests pass; ruff, format and mypy clean (`87762ee`); CI green on `cb34664` and `4f667bb` |
+| Nothing on the server changed | read-only checks at 27 Nov 23:49 and 28 Nov 10:36 UTC: checkout `3bed9c3`, database `0004`, every container started 25 Nov 04:00:54 with 0 restarts. No server step was asked for or taken |
+| No private values in the repo | the server address and the Cloudflare account ID appear in no file at HEAD and in no commit since `5e42562`; "cloudflarestorage" and "hc-ping" only in `.gitleaks.toml` and two tests' made-up values; no market data tracked |
+
+Assumed rather than checked: the FOMC dates after 9 Dec 2026 (the Federal Reserve marks them
+tentative; re-read at each monthly run) and the 2:00 p.m. Eastern statement time (read on the
+28 Oct statement); the meaning of Deribit's "locked" book state (Deribit's API documentation:
+no new orders or edits accepted); the ranking's lognormal outcome model (a modelling choice,
+not tested against outcomes).
+
+**Status at the gate (server clock 28 Nov 10:36 UTC, read-only):** all nine containers Up since
+25 Nov 04:00:54, 0 restarts; no restart pending or scheduled; memory 1.8 GiB available, disk
+36%; recorder writing (10:36 snapshot); 28 Nov 600 of 600 minutes so far, nothing skipped;
+backup of 27 Nov at 00:32 (2,371,368 rows, 85.2 MB) pinged OK, the server's copies of 20 Nov
+removed after the R2 check; rough decisions 28 Nov "no trade" (IV30 48.45% under RV30 54.61%),
+0 open rough spreads.
 
 Started 27 Nov 2026 at about 23:05 UTC, in the same conversation as the Phase 4 gate. Gate: a
 full report of v1 against every benchmark on the locked test after costs, or an honest "not
@@ -1253,13 +1287,17 @@ Decisions made during Phase 0 (9 Nov):
 
 ## Next
 
-1. Phase 5: Damian's answers to the five groups of proposed definitions (section "Phase 5");
-   apply them, re-run `research/phase5_report.py` and `phase5_checks.py`, Prompt V, record the
-   gate ("not enough data yet", earliest 13 Apr 2027). Then Prompt 8.
-2. Dates: Tue 1 Dec about 03:09 UTC the first monthly restore test; Thu 3 Dec 20 days of our
-   own 08:00 index closes (the trend average then needs no delivery prices); Sun 13 Dec 30
-   days (realised vol likewise); 31 Jan 2027 Deribit's 0% maker promotion on non-Friday USDC
-   options ends; about 13 Apr 2027 the earliest date the locked test can count.
+1. Phase 8 (Prompt 8, testnet paper trading): Damian's answer on testnet prices (add-on c); his
+   testnet account and API key in the server's `.env`, and a healthchecks.io check; then the
+   build, the deploy (with his yes) and 7 days of running.
+2. Phase 5 monthly re-run (`research/phase5_report.py` after syncing the new days); re-read the
+   FOMC calendar each time.
+3. Dates: Tue 1 Dec about 03:09 UTC the first monthly restore test; Thu 3 Dec 20 days of our
+   own 08:00 index closes (the trend average then needs no delivery prices); Wed 9 Dec 19:00
+   UTC a US rate decision (the event variant's first); Sun 13 Dec 30 days (realised vol
+   likewise); Mon 14 Dec the first complete H1 observation; 31 Jan 2027 Deribit's 0% maker
+   promotion on non-Friday USDC options ends; about 13 Apr 2027 the earliest date the locked
+   test can count.
 
 ## Open questions
 
@@ -1326,6 +1364,11 @@ Decisions made during Phase 0 (9 Nov):
 - The DigitalOcean metrics agent (`do-agent`) is not installed on recorder-1, although the brief
   says monitoring is on. Install it from the Droplet's Graphs tab if you want the graphs (see
   `docs/later.md`).
+
+Closed on 28 Nov 2026:
+
+- **Phase 5 gate:** passed with "not enough data yet" (earliest 13 Apr 2027).
+- **Phase 5 definitions:** the five groups accepted by Damian ("Yes, all five").
 
 Closed on 27 Nov 2026:
 
