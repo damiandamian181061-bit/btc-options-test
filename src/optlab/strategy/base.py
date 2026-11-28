@@ -3,6 +3,7 @@
 A strategy gets the market at t (``MarketState``, read through ``MarketDataView(as_of=t)``) and a
 read-only ``PortfolioView``, and returns tickets. It never sees the books, the risk gateway or
 the fill simulator, and nothing it returns is booked without the gateway's approval (CLAUDE.md).
+It may ask whether a ticket would pass (``PortfolioView.check``), which changes nothing.
 """
 
 from collections.abc import Callable, Mapping, Sequence
@@ -21,6 +22,13 @@ class GroupView:
     legs: Mapping[str, Decimal]  # signed BTC, open legs only
     entry: Mapping[str, Decimal]  # signed entry value per leg
     thesis: str
+    instruments: tuple[str, ...] = ()  # every instrument the trade has held
+    closed_ms: int | None = None
+    exit_reason: str = ""
+
+
+def _no_check(ticket: Ticket) -> tuple[str, ...]:
+    return ()
 
 
 @dataclass(frozen=True)
@@ -31,6 +39,11 @@ class PortfolioView:
     positions: Mapping[str, Decimal]  # signed BTC per instrument
     groups: Sequence[GroupView]  # open groups
     can_open: bool  # false while the kill switch, daily loss limit or a margin shortfall holds
+    history: Sequence[GroupView] = ()  # closed groups, oldest first
+    # The limits a ticket would break if sent now (empty: it would pass), so a strategy can
+    # propose only what is risk-feasible. It books and logs nothing; the gateway still checks
+    # every ticket that is sent.
+    check: Callable[[Ticket], tuple[str, ...]] = _no_check
 
 
 class Strategy(Protocol):
@@ -53,7 +66,7 @@ def register(name: str) -> Callable[[StrategyFactory], StrategyFactory]:
 
 def make_strategy(name: str, params: Mapping[str, Any], seed: int) -> Strategy:
     # Import the modules that register strategies.
-    from optlab.strategy import exercise, smoke  # noqa: F401
+    from optlab.strategy import benchmarks, exercise, smoke, v1  # noqa: F401
 
     if name not in _REGISTRY:
         raise ValueError(f"unknown strategy {name!r}; known: {sorted(_REGISTRY)}")

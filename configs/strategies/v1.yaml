@@ -1,0 +1,56 @@
+# The v1 trading rules: the brief's "Trading rules v1" (confirmed 25 Oct 2026) and Damian's
+# later decisions. Loaded by optlab.strategy.rules; every run saves the values it used.
+# Rules are never loosened to produce trades.
+label: v1
+book: linear  # BTC_USDC; no switch to inverse when no expiry is 7 to 30 days away (15 Nov)
+index_name: btc_usdc
+
+# Entry
+dte_min_days: 7
+dte_max_days: 30
+no_entry_within_hours: 48  # of expiry (always true with the 7-day minimum)
+short_delta_min: 0.15  # |Deribit delta| of the short leg
+short_delta_max: 0.30
+short_delta_target: 0.20  # breaks ties in the ranking
+width_min_of_forward: "0.02"  # long leg: nearest listed strike 2% to 6% of the forward away
+width_max_of_forward: "0.06"
+min_credit_of_width: "0.20"  # after fees, at executable bid/ask (kept at 20%: 15 Nov)
+iv_minus_rv_min: 0.03  # 30-day ATM implied vol at least 3 points over 30-day realised vol
+# Trend: bull put above the 20-day average, bear call below (27 Nov; optlab.volatility.signals)
+max_spread_of_mid: "0.10"  # each leg's bid-ask
+max_quote_age_s: 120  # quotes under 2 minutes old
+max_new_per_day: 2  # new spreads per UTC day, checked every minute
+# Shock filter: no entries for 24 hours after BTC moves more than 8%, or 30-day ATM implied
+# vol rises more than 10 points, against 24 hours earlier.
+shock_move: 0.08
+shock_iv_rise: 0.10
+shock_pause_hours: 24
+shock_reference_tolerance_minutes: 60  # no reading within this of 24 h earlier: no entry
+event_pause_hours: 24  # the event-skip variant: no entries in the 24 hours before
+
+# Exits, checked every minute on executable prices before fees
+take_profit_of_credit: "0.50"  # buy back at 50% of the credit received or less
+stop_loss_of_credit: "2.0"  # buy back at 2 times the credit or more
+time_exit_hours: 24  # close 24 hours before expiry
+cooldown_hours: 24  # no new spread on the same side after a stop loss
+
+# Size: maximum loss at most 2% of equity, as the risk gateway counts it (fees included)
+risk_per_spread_of_equity: "0.02"
+
+# Ranking: expected P&L - lambda x Expected Shortfall(alpha) - kappa x turnover - mu x U.
+# Starting values confirmed in the brief; tuned on validation data only.
+alpha: 0.975
+lambda: 1.0
+kappa: 0.0
+mu: 0.0
+physical_points: 10000  # quantiles of the lognormal outcome distribution
+
+# PROPOSED (28 Nov 2026), waiting for Damian: see docs/progress.md, "Phase 5".
+objective_gate: expected_pnl_positive  # expected_pnl_positive | rank_only | score_positive
+one_open_spread_per_strikes: true  # no second entry into a spread that is already open
+close_short_alone_when_long_unbid: true  # at an exit, if the long leg has no bid
+# Protection against exits on absurd quotes (seen 20 Nov 2026 21:34, just after a lock):
+#   mark_stop: the stop is judged on Deribit's mark (it still fills at bid/ask), and no exit
+#     pays more than the width;  liquid_quotes: every exit waits until each leg's bid-ask is
+#     at most 10% of mid;  none: the rules table as written, on bid/ask at any width.
+exit_protection: mark_stop

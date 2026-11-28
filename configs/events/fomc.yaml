@@ -1,0 +1,19 @@
+# US rate decisions (FOMC statements) for the event-skip variant (Damian, 27 Nov 2026: FOMC
+# only; a variant tested beside v1, not part of v1). Dates from the Federal Reserve's calendar;
+# statements are released at 2:00 p.m. US Eastern on the meeting's second day (19:00 UTC in
+# winter, 18:00 UTC in US summer time). The page marks future dates as tentative: re-check it
+# at each monthly re-run.
+source: https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm
+read_on: 2026-11-28
+page_updated: 2026-11-18
+announcements_utc:
+  - 2026-10-28T18:00:00Z
+  - 2026-12-09T19:00:00Z
+  - 2027-01-27T19:00:00Z
+  - 2027-03-17T18:00:00Z
+  - 2027-04-28T18:00:00Z
+  - 2027-06-09T18:00:00Z
+  - 2027-07-28T18:00:00Z
+  - 2027-09-15T18:00:00Z
+  - 2027-10-27T18:00:00Z
+  - 2027-11-17T19:00:00Z

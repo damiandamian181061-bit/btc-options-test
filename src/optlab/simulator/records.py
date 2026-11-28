@@ -78,6 +78,23 @@ class EquityRecord:
 
 
 @dataclass(frozen=True)
+class HoldingRecord:
+    """A position at the end of a minute, with the market behind its value (for P&L attribution
+    and stress tests): every open position, plus one closed during the minute (``qty`` 0).
+    ``forward``, ``iv`` and ``mark`` come from the position's last quote when ``stale``."""
+
+    ts_ms: int
+    instrument: str
+    qty: Decimal  # signed BTC
+    mark: Decimal
+    stale: bool
+    forward: Decimal | None  # an option's underlying price (its expiry future's mark)
+    iv: float | None  # an option's mark IV
+    bid: Decimal | None  # this minute's quotes (None when not quoted)
+    ask: Decimal | None
+
+
+@dataclass(frozen=True)
 class GroupRecord:
     group_id: str
     opened_ms: int

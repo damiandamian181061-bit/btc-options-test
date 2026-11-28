@@ -1,0 +1,66 @@
+# Phase 5: every run of the report. Each experiment is v1 with the listed changes, or one of the
+# benchmarks. "periods": all (every full recorded day), train, validation, test (the locked
+# test), folds (walk-forward validation blocks). Variants that tune anything run on validation
+# only. Definitions marked PROPOSED wait for Damian (docs/progress.md, "Phase 5").
+first_full_day: 2026-11-14  # 13 Nov is partial: it only warms up the filters
+walk_forward_folds: 3
+
+experiments:
+  # --- v1
+  - {name: v1, set: v1, label: "v1 rules", strategy: v1, periods: [all, train, validation, test, folds]}
+
+  # --- Set A (PROPOSED definitions)
+  - {name: no_trade, set: A, label: "No trade (also Set B cash)", strategy: no_trade, periods: [all, train, validation, test, folds]}
+  - {name: hold_to_expiry, set: A, label: "v1 entries, held to expiry", strategy: v1,
+     variant: {take_profit: false, stop_loss: false, time_exit: false}, periods: [all, train, validation, test]}
+  - {name: tp_stop, set: A, label: "v1 entries, take profit and stop only", strategy: v1,
+     variant: {time_exit: false}, periods: [all, train, validation, test]}
+  - {name: vol_threshold, set: A, label: "Volatility filter only: sell the 0.20 delta, either side", strategy: v1,
+     variant: {shock_filter: false, sides: either, selector: closest_delta}, periods: [all, train, validation, test]}
+  - {name: random, set: A, label: "v1 rules, random valid spread", strategy: v1,
+     variant: {selector: random}, seeds: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], periods: [all, train, validation, test]}
+
+  # --- Variants for the hypotheses
+  - {name: no_vol_filter, set: H3, label: "v1 without the volatility filter", strategy: v1,
+     variant: {vol_filter: false}, periods: [all, train, validation, test]}
+  - {name: both_sides, set: H4, label: "v1 selling both sides every time", strategy: v1,
+     variant: {sides: both}, periods: [all, train, validation, test]}
+  - {name: event_skip, set: events, label: "v1 skipping the 24 h before FOMC", strategy: v1,
+     variant: {event_skip: true}, periods: [all, train, validation, test]}
+
+  # --- Set B (PROPOSED definitions; v1's limits off, margin on)
+  - {name: btc_hold, set: B, label: "BTC held in the perpetual", strategy: btc_hold, risk: benchmark, periods: [all, train, validation, test]}
+  - {name: long_straddle, set: B, label: "Long straddle", strategy: straddle, risk: benchmark,
+     params: {direction: long, hedged: false}, periods: [all, train, validation, test]}
+  - {name: hedged_straddle, set: B, label: "Long straddle, delta-hedged", strategy: straddle, risk: benchmark,
+     params: {direction: long, hedged: true}, periods: [all, train, validation, test]}
+  - {name: iv_vs_rv, set: B, label: "Implied against realised (hedged straddle)", strategy: straddle, risk: benchmark,
+     params: {direction: signal, hedged: true}, periods: [all, train, validation, test]}
+  - {name: calendar, set: B, label: "Call calendar", strategy: calendar, risk: benchmark, periods: [all, train, validation, test]}
+
+  # --- Tuned on validation only
+  - {name: min_credit_15, set: tuning, label: "Minimum credit 15% of width", strategy: v1,
+     rules: {min_credit_of_width: "0.15"}, periods: [validation]}
+  - {name: min_credit_25, set: tuning, label: "Minimum credit 25% of width", strategy: v1,
+     rules: {min_credit_of_width: "0.25"}, periods: [validation]}
+  - {name: lambda_0, set: tuning, label: "Ranking lambda 0", strategy: v1, rules: {lambda_: 0.0}, periods: [validation]}
+  - {name: lambda_2, set: tuning, label: "Ranking lambda 2", strategy: v1, rules: {lambda_: 2.0}, periods: [validation]}
+
+  # --- What the open decisions change (all recorded days)
+  - {name: gate_rank_only, set: decisions, label: "Score ranks only (no expected-value gate)", strategy: v1,
+     rules: {objective_gate: rank_only}, periods: [all]}
+  - {name: gate_score_positive, set: decisions, label: "Score must be positive", strategy: v1,
+     rules: {objective_gate: score_positive}, periods: [all]}
+  - {name: both_legs_only, set: decisions, label: "Exits need both legs (no short-only close)", strategy: v1,
+     rules: {close_short_alone_when_long_unbid: false}, periods: [all]}
+  - {name: exits_liquid, set: decisions, label: "Exits wait for tight quotes", strategy: v1,
+     rules: {exit_protection: liquid_quotes}, periods: [all]}
+  - {name: exits_literal, set: decisions, label: "Exits on any bid/ask (rules table as written)", strategy: v1,
+     rules: {exit_protection: none}, periods: [all]}
+  - {name: duplicates_allowed, set: decisions, label: "The same spread may be opened twice", strategy: v1,
+     rules: {one_open_spread_per_strikes: false}, periods: [all]}
+
+  # --- Cost sensitivity: fees 0.5 to 3 times, decisions re-made with those fees
+  - {name: v1_fees_0.5x, set: costs, label: "v1, fees x0.5", strategy: v1, fee_multiplier: "0.5", periods: [all]}
+  - {name: v1_fees_2x, set: costs, label: "v1, fees x2", strategy: v1, fee_multiplier: "2", periods: [all]}
+  - {name: v1_fees_3x, set: costs, label: "v1, fees x3", strategy: v1, fee_multiplier: "3", periods: [all]}

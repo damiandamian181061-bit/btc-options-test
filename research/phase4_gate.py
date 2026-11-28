@@ -101,6 +101,7 @@ def upto(result: BacktestResult, cut_ms: int) -> dict[str, list[Any]]:
         "positions": [r for r in result.positions if r.ts_ms <= cut_ms],
         "equity": [r for r in result.equity if r.ts_ms <= cut_ms],
         "risk_events": [r for r in result.risk_events if r.ts_ms <= cut_ms],
+        "holdings": [r for r in result.holdings if r.ts_ms <= cut_ms],
     }
 
 

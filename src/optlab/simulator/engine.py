@@ -15,11 +15,15 @@ For each snapshot minute t in [start, end), in this order:
 Every minute is processed, including ones after a gap, so exits are never skipped (rough
 shortcut 14). An open position whose option has no mark at t is valued at its last mark and
 counted as stale (shortcut 21). A strategy's random choices come from ``config.seed``.
+
+``run_many`` runs several backtests over the same data and period in one pass: each keeps its
+own books, gateway and strategy, and only the market read at each minute is shared, so each
+result is exactly what it would be alone.
 """
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
-from decimal import Decimal
+from decimal import Decimal, localcontext
 from pathlib import Path
 
 from optlab.domain.checks import need
@@ -41,6 +45,7 @@ from optlab.simulator.records import (
     EquityRecord,
     FillRecord,
     GroupRecord,
+    HoldingRecord,
     OrderRecord,
     PositionRecord,
     result_hash,
@@ -48,6 +53,7 @@ from optlab.simulator.records import (
 from optlab.strategy.base import GroupView, PortfolioView, Strategy, make_strategy
 
 ZERO = Decimal(0)
+PRECISION = 60  # significant digits for every amount during a run
 
 
 class ReconciliationError(AssertionError):
@@ -66,6 +72,7 @@ class BacktestResult:
     groups: list[GroupRecord]
     journal: Journal
     capital: Decimal
+    holdings: list[HoldingRecord] = field(default_factory=list)
     result_hash: str = ""
 
     @property
@@ -80,6 +87,7 @@ class BacktestResult:
             "equity": list(self.equity),
             "risk_events": list(self.risk_events),
             "groups": list(self.groups),
+            "holdings": list(self.holdings),
         }
 
 
@@ -112,6 +120,8 @@ class Backtest:
     positions: list[PositionRecord] = field(init=False, default_factory=list)
     equity: list[EquityRecord] = field(init=False, default_factory=list)
     events: list[RiskEvent] = field(init=False, default_factory=list)
+    holdings: list[HoldingRecord] = field(init=False, default_factory=list)
+    _held: set[str] = field(init=False, default_factory=set)  # open at the last record
 
     def __post_init__(self) -> None:
         fees = self.fees if self.fees is not None else load_fees(self.config_dir)
@@ -127,17 +137,11 @@ class Backtest:
     # ------------------------------------------------------------------ run
 
     def run(self) -> BacktestResult:
-        cfg = self.config
-        cache = InstrumentCache()
-        skips = sorted(self.source.skip_periods(cfg.start_ms, cfg.end_ms))
-        minutes = 0
-        for t in snapshot_times(self.source, cfg.start_ms, cfg.end_ms - 1, skip_flagged=False):
-            flagged = any(s <= t < e for s, e in skips)
-            state = _load_state(MarketDataView(self.source, as_of=t), cache, flagged=flagged)
-            self._step(state)
-            minutes += 1
+        return run_many([self])[0]
+
+    def _result(self, minutes: int) -> BacktestResult:
         result = BacktestResult(
-            config=cfg,
+            config=self.config,
             minutes=minutes,
             orders=self.orders,
             fills=self.fills,
@@ -147,6 +151,7 @@ class Backtest:
             groups=[self._group_record(g) for g in self.groups.values()],
             journal=self.books.journal,
             capital=self.books.capital,
+            holdings=self.holdings,
         )
         result.result_hash = result_hash(result.sections())
         return result
@@ -290,6 +295,11 @@ class Backtest:
         if fill.filled == 0:
             self._order_records(ticket, ticket_id, gid, state.ts_ms, fill, "unfilled", fill.reason)
             return
+        unmarked = self._unmarked(fill)
+        if unmarked:
+            fill = TicketFill(fill.requested, ZERO, reason=unmarked)
+            self._order_records(ticket, ticket_id, gid, state.ts_ms, fill, "unfilled", unmarked)
+            return
         m = self._measure(state, extra=[leg.instrument for leg in fill.legs])
         if m.ctx is None:
             self._order_records(ticket, ticket_id, gid, state.ts_ms, fill, "unfilled",
@@ -332,6 +342,25 @@ class Backtest:
         self._order_records(ticket, ticket_id, gid, state.ts_ms, fill, status, fill.reason)
         self._maybe_close(group, state.ts_ms, ticket.reason or "closed")
 
+    def _unmarked(self, fill: TicketFill) -> str:
+        """Why a fill can't be valued: a leg with no mark now and none seen before."""
+        for leg in fill.legs:
+            if leg.mark is None and leg.instrument not in self.last:
+                return f"no mark price for {leg.instrument}"
+        return ""
+
+    def _check(self, ticket: Ticket, state: MarketState) -> tuple[str, ...]:
+        """``PortfolioView.check``: the limits the ticket would break now, nothing booked."""
+        fill = fill_ticket(ticket, state, self._fees)
+        problem = fill.reason if fill.filled == 0 else self._unmarked(fill)
+        if problem:
+            return (f"unfilled: {problem}",)
+        m = self._measure(state, extra=[leg.instrument for leg in fill.legs])
+        if m.ctx is None:
+            return ("unfilled: no index at this minute",)
+        events = self.gateway.check(ticket, fill, m.ctx, ticket_id="check")
+        return tuple(e.rule for e in events)
+
     def _maybe_close(self, group: Group, ts_ms: int, reason: str) -> None:
         if not group.is_open and group.closed_ms is None:
             group.closed_ms = ts_ms
@@ -347,13 +376,18 @@ class Backtest:
             cash=m.rec.cash,
             equity=m.rec.equity,
             positions={n: p.qty for n, p in self.books.open_positions().items()},
-            groups=[
-                GroupView(g.group_id, g.opened_ms, g.open_legs(), dict(g.entry), g.thesis)
-                for g in self.groups.values()
-                if g.is_open
-            ],
+            groups=[self._group_view(g) for g in self.groups.values() if g.is_open],
             can_open=not (s.killed or s.halted_day == day or s.margin_short),
+            history=[self._group_view(g) for g in self.groups.values() if not g.is_open],
+            check=lambda ticket: self._check(ticket, state),
         )
+
+    @staticmethod
+    def _group_view(g: Group) -> GroupView:
+        return GroupView(
+            g.group_id, g.opened_ms, g.open_legs(), dict(g.entry), g.thesis,
+            tuple(g.legs), g.closed_ms, g.exit_reason,
+        )  # fmt: skip
 
     def _record(self, state: MarketState) -> None:
         m = self._measure(state)
@@ -369,6 +403,7 @@ class Backtest:
             raise ReconciliationError("the journal does not balance")
         liquidation = rec.cash
         option_value = ZERO
+        self._record_holdings(state, m)
         for name, pos in self.books.open_positions().items():
             q = state.quote(name)
             mark = m.marks[name]
@@ -421,6 +456,25 @@ class Backtest:
             )
         )
 
+    def _record_holdings(self, state: MarketState, m: _Measure) -> None:
+        """Each open position, and each closed this minute (held 0), with its market now."""
+        open_pos = self.books.open_positions()
+        for name in [*open_pos, *sorted(self._held - set(open_pos))]:
+            q = state.quote(name)
+            mark = m.marks[name] if name in open_pos else self._mark(name, state)[0]
+            stale = q is None or q.mark is None
+            basis = self.last.get(name) if stale else q
+            self.holdings.append(
+                HoldingRecord(
+                    state.ts_ms, name, self.books.positions[name].qty, mark, stale,
+                    None if basis is None else basis.underlying_price,
+                    None if basis is None else basis.mark_iv,
+                    None if q is None else q.bid,
+                    None if q is None else q.ask,
+                )
+            )  # fmt: skip
+        self._held = set(open_pos)
+
     def _order_records(
         self,
         ticket: Ticket,
@@ -464,6 +518,35 @@ class Backtest:
     def _group_record(g: Group) -> GroupRecord:
         return GroupRecord(g.group_id, g.opened_ms, g.closed_ms, g.thesis, g.reason,
                            g.exit_reason, g.realised, g.fees)  # fmt: skip
+
+
+def run_many(backtests: Sequence[Backtest]) -> list[BacktestResult]:
+    """Run backtests over the same data source and period together, minute by minute."""
+    if not backtests:
+        return []
+    first = backtests[0]
+    cfg = first.config
+    for bt in backtests[1:]:
+        if bt.source is not first.source or (bt.config.start_ms, bt.config.end_ms) != (
+            cfg.start_ms,
+            cfg.end_ms,
+        ):
+            raise ValueError("runs in one pass must share their data source and the same period")
+    source = first.source
+    cache = InstrumentCache()
+    skips = sorted(source.skip_periods(cfg.start_ms, cfg.end_ms))
+    minutes = 0
+    # Wide enough that no sum or product of recorded prices and sizes is ever rounded, so the
+    # books stay exact (divisions are rounded on purpose, optlab.domain.money).
+    with localcontext() as context:
+        context.prec = PRECISION
+        for t in snapshot_times(source, cfg.start_ms, cfg.end_ms - 1, skip_flagged=False):
+            flagged = any(s <= t < e for s, e in skips)
+            state = _load_state(MarketDataView(source, as_of=t), cache, flagged=flagged)
+            for bt in backtests:
+                bt._step(state)
+            minutes += 1
+        return [bt._result(minutes) for bt in backtests]
 
 
 def run_backtest(

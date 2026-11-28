@@ -12,11 +12,13 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
+import pytest
+
 from optlab.domain.clock import MS_PER_HOUR, MS_PER_MINUTE
 from optlab.domain.orders import Order, Ticket
 from optlab.risk.limits import RiskConfig, load_risk_config
 from optlab.simulator.config import BacktestConfig, StrategyConfig
-from optlab.simulator.engine import Backtest, BacktestResult
+from optlab.simulator.engine import Backtest, BacktestResult, run_many
 from optlab.simulator.fees import load_fees
 from optlab.simulator.market import MarketState
 from optlab.strategy.base import PortfolioView, Strategy
@@ -219,6 +221,7 @@ def test_leakage_changing_data_after_t_leaves_everything_at_t_unchanged() -> Non
             "positions": [r for r in result.positions if r.ts_ms <= cut],
             "equity": [r for r in result.equity if r.ts_ms <= cut],
             "events": [r for r in result.risk_events if r.ts_ms <= cut],
+            "holdings": [r for r in result.holdings if r.ts_ms <= cut],
         }
 
     assert upto(base)["fills"]  # decisions before the cut exist
@@ -240,6 +243,21 @@ def test_reconciliation_at_every_step() -> None:
     assert result.journal.trial_balance() == {"USDC": 0}
 
 
+def test_the_books_stay_exact_when_marks_carry_many_decimals() -> None:
+    """A tiny mark such as 1.2345678901234567e-14 beside 100,000 USDC needs more than the 28
+    digits of Python's default Decimal precision, which would round equity (found in Phase 5)."""
+
+    def tiny_marks(table: str, row: dict[str, Any]) -> dict[str, Any]:
+        if not str(row.get("instrument_name")).endswith("-C"):
+            return row
+        return {**row, "mark_price": 1.2345678901234567e-14}
+
+    source = FakeMarket(step_minutes=5, edit=tiny_marks).build()
+    result = random_run(source)  # the engine checks the reconciliation every minute
+    assert len(result.fills) > 10
+    assert any(len(r.equity.as_tuple().digits) > 28 for r in result.equity)
+
+
 # ---------------------------------------------------------------------------- fills
 
 
@@ -251,6 +269,25 @@ def test_a_ticket_larger_than_the_quoted_size_fills_in_part() -> None:
     assert (order.status, order.requested, order.filled) == ("partial", D("1"), D("0.37"))
     assert "quoted size" in order.detail
     assert result.fills[0].amount == D("0.37")
+
+
+@pytest.mark.parametrize("state", ["locked", "halted"])
+def test_a_book_deribit_has_locked_or_halted_cannot_fill(state: str) -> None:
+    """Deribit takes no new orders there, whatever quotes it still shows (seen 20 Nov 2026)."""
+    k = option_name(90_000, "call")
+
+    def lock(table: str, row: dict[str, Any]) -> dict[str, Any]:
+        if row.get("instrument_name") == k and row["ts_ms"] == START:
+            return {**row, "state": state}
+        return row
+
+    ticket = Ticket((Order(k, "buy", D("0.1")),), "open")
+    script = {START: [ticket], START + MS_PER_HOUR: [ticket]}
+    result = run(FakeMarket(step_minutes=60, edit=lock).build(), Scripted(script))
+    assert [(o.status, o.detail) for o in result.orders] == [
+        ("unfilled", f"{k} is {state}: no new orders"),
+        ("filled", ""),
+    ]
 
 
 def test_spread_legs_fill_the_same_amount_each_at_its_own_price() -> None:
@@ -346,6 +383,110 @@ def test_perpetual_funding_follows_deribits_formula() -> None:
     fill = result.fills[0]
     assert (fill.price, fill.fee) == (D("90050.0"), D("0.00035") * D("90050.0"))
     assert final.hedge_pnl == D("1") * D("90045.0") - D("90050.0")  # marked at mark
+
+
+# ---------------------------------------------------------------------------- what strategies see
+
+
+@dataclass
+class Watcher:
+    """Opens a spread, closes it, and notes what the portfolio view shows."""
+
+    ticket: Ticket
+    name: str = "watcher"
+    history: list[tuple[int, list[tuple[str, str, int | None, tuple[str, ...]]]]] = field(
+        default_factory=list
+    )
+    checks: list[tuple[str, ...]] = field(default_factory=list)
+
+    def on_snapshot(self, state: MarketState, portfolio: PortfolioView) -> Sequence[Ticket]:
+        self.history.append(
+            (state.ts_ms,
+             [(g.group_id, g.exit_reason, g.closed_ms, g.instruments)
+              for g in portfolio.history])
+        )  # fmt: skip
+        if state.ts_ms == START:
+            huge = Ticket(
+                tuple(Order(o.instrument, o.direction, D("5")) for o in self.ticket.orders), "open"
+            )
+            self.checks = [portfolio.check(self.ticket), portfolio.check(huge)]
+            return [self.ticket]
+        if state.ts_ms == START + MS_PER_HOUR:
+            (g,) = portfolio.groups
+            legs = tuple(
+                Order(n, "buy" if q < 0 else "sell", abs(q)) for n, q in sorted(g.legs.items())
+            )
+            return [Ticket(legs, "close", group_id=g.group_id, reason="take profit")]
+        return []
+
+
+def test_the_portfolio_view_shows_closed_trades_and_can_check_a_ticket() -> None:
+    short, long_ = option_name(90_000, "put"), option_name(88_000, "put")
+    ticket = Ticket((Order(short, "sell", D("0.1")), Order(long_, "buy", D("0.1"))), "open")
+    watcher = Watcher(ticket)
+    result = run(FakeMarket(step_minutes=60).build(), watcher)
+    fine, too_big = watcher.checks
+    assert fine == ()
+    assert "max loss per group" in too_big
+    assert result.risk_events == []  # a check logs nothing and books nothing
+    assert [o.status for o in result.orders] == ["filled"] * 4
+    seen = dict(watcher.history)
+    assert seen[START + MS_PER_HOUR] == []
+    ((gid, reason, closed, names),) = seen[START + 2 * MS_PER_HOUR]
+    assert (gid, reason, closed) == ("g1", "take profit", START + MS_PER_HOUR)
+    assert set(names) == {short, long_}
+
+
+def test_holdings_record_every_open_position_every_minute() -> None:
+    result = run(FakeMarket(step_minutes=60).build())  # the smoke trade
+    assert result.holdings[0].ts_ms == START
+    first = result.holdings[0]
+    assert (first.instrument, first.qty, first.stale) == (option_name(90_000, "call"),
+                                                          D("0.1"), False)  # fmt: skip
+    assert first.bid is not None
+    assert first.ask is not None
+    assert first.mark == (first.bid + first.ask) / 2
+    assert first.forward == D("89620.0")
+    assert first.iv == 0.45
+    held = [h.ts_ms for h in result.holdings]
+    # Held at every recorded minute until settled at 08:00 on 20 Nov (recorded 08:01).
+    assert held == [t for t in range(START, EXPIRY + MS_PER_HOUR, MS_PER_HOUR) if t <= EXPIRY]
+    assert result.holdings[-1].stale  # at 08:00 the expired option has no quote
+
+
+def test_a_position_closed_in_a_minute_is_recorded_once_with_nothing_held() -> None:
+    k = option_name(90_000, "call")
+    script = {
+        START: [Ticket((Order(k, "buy", D("0.2")),), "open")],
+        START + MS_PER_HOUR: [Ticket((Order(k, "sell", D("0.2")),), "close", group_id="g1")],
+    }
+    result = run(FakeMarket(step_minutes=60).build(), Scripted(script))
+    assert [(h.ts_ms - START, h.qty) for h in result.holdings] == [
+        (0, D("0.2")), (MS_PER_HOUR, D("0"))
+    ]  # fmt: skip
+    assert result.holdings[1].mark != result.holdings[0].mark  # the closing minute's market
+
+
+def test_many_strategies_in_one_pass_give_the_same_results_as_alone() -> None:
+    source = FakeMarket(step_minutes=15).build()
+    alone = [random_run(source, seed=s) for s in (11, 12)] + [run(source)]
+
+    def make(seed: int) -> Backtest:
+        cfg = config(strategy=StrategyConfig(name="random"), seed=seed)
+        return Backtest(cfg, source, strategy=RandomTrader(seed), config_dir=CONFIGS,
+                        risk=risk(max_open_per_expiry=None, max_open_groups=None))  # fmt: skip
+
+    smoke = Backtest(config(), source, config_dir=CONFIGS)
+    together = run_many([make(11), make(12), smoke])
+    assert [r.result_hash for r in together] == [r.result_hash for r in alone]
+
+
+def test_runs_in_one_pass_must_share_their_data_and_period() -> None:
+    source = FakeMarket(step_minutes=60).build()
+    shorter = config(end=datetime(2026, 11, 19, 12, tzinfo=UTC))
+    with pytest.raises(ValueError, match="same period"):
+        run_many([Backtest(config(), source, config_dir=CONFIGS),
+                  Backtest(shorter, source, config_dir=CONFIGS)])  # fmt: skip
 
 
 # ---------------------------------------------------------------------------- skipped minutes

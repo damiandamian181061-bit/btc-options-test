@@ -27,10 +27,11 @@ OPTION_CURRENCY = "USDC"
 _OPTION_COLUMNS = (
     "instrument_name", "bid", "bid_size", "ask", "ask_size", "mark_price", "mark_iv", "delta",
     "gamma", "vega", "theta", "underlying_price", "underlying_index", "index_price",
+    "exchange_ts_ms", "state",
 )  # fmt: skip
 _UNDERLYING_COLUMNS = (
     "instrument_name", "kind", "bid", "bid_size", "ask", "ask_size", "mark_price",
-    "index_price", "estimated_delivery_price",
+    "index_price", "estimated_delivery_price", "exchange_ts_ms",
 )  # fmt: skip
 
 
@@ -75,6 +76,8 @@ class Quote:
     underlying_index: str | None = None
     # Futures: Deribit's running estimate of the delivery price.
     estimated_delivery_price: Decimal | None = None
+    exchange_ts_ms: int | None = None  # Deribit's time of the ticker behind this row
+    state: str | None = None  # an option's book state: open, locked, halted...
 
     @property
     def mid(self) -> Decimal | None:
@@ -87,10 +90,10 @@ class _Lazy(Mapping[str, Quote]):
     """Rows of one snapshot by instrument name, turned into Quotes on first access."""
 
     def __init__(self, table: pa.Table, columns: tuple[str, ...], option: bool) -> None:
-        self._cols: dict[str, list[Any]] = {
-            c: table.column(c).to_pylist() for c in columns if c in table.column_names
-        }
-        names = self._cols["instrument_name"]
+        self._table = table
+        self._columns = columns
+        self._cols: dict[str, list[Any]] = {}
+        names = table.column("instrument_name").to_pylist()
         self._index = {n: i for i, n in enumerate(names)}
         self._option = option
         self._built: dict[str, Quote] = {}
@@ -99,6 +102,10 @@ class _Lazy(Mapping[str, Quote]):
         quote = self._built.get(name)
         if quote is None:
             i = self._index[name]
+            if not self._cols:  # converted on first use: many minutes look at no quote at all
+                held = self._table.column_names
+                self._cols = {c: self._table.column(c).to_pylist() for c in self._columns
+                              if c in held}  # fmt: skip
             c = self._cols
             if self._option:
                 quote = Quote(
@@ -116,6 +123,8 @@ class _Lazy(Mapping[str, Quote]):
                     theta=c["theta"][i],
                     underlying_price=_d(c["underlying_price"][i]),
                     underlying_index=c["underlying_index"][i],
+                    exchange_ts_ms=c["exchange_ts_ms"][i],
+                    state=c["state"][i],
                 )
             else:
                 quote = Quote(
@@ -127,6 +136,7 @@ class _Lazy(Mapping[str, Quote]):
                     mark=_d(c["mark_price"][i]),
                     index_price=_d(c["index_price"][i]),
                     estimated_delivery_price=_d(c["estimated_delivery_price"][i]),
+                    exchange_ts_ms=c["exchange_ts_ms"][i],
                 )
             self._built[name] = quote
         return quote
@@ -136,6 +146,11 @@ class _Lazy(Mapping[str, Quote]):
 
     def __len__(self) -> int:
         return len(self._index)
+
+
+def option_quotes(chain: pa.Table) -> Mapping[str, Quote]:
+    """An option chain's rows as ``Quote`` objects by name, built on first use."""
+    return _Lazy(chain, _OPTION_COLUMNS, option=True)
 
 
 class InstrumentCache:

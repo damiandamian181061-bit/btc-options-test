@@ -222,23 +222,33 @@ def snapshot_times(
 
 
 class ParquetSource:
-    """Exported days under ``root`` (``data/exports/v1``), a few days cached in memory."""
+    """Exported days under ``root`` (``data/exports/v1``), a few days cached in memory.
+
+    A source reads a fixed set of files: the days are listed once, on first use. Each cached day
+    table is sorted by its time column first (``ORDER``), so a time range is a slice found by
+    binary search, not a scan of the whole day.
+    """
 
     def __init__(self, root: Path, *, cache_days: int = 4) -> None:
         self.root = root
         self._cache: OrderedDict[tuple[str, date], pa.Table] = OrderedDict()
+        self._times: dict[tuple[str, date], Any] = {}  # a cached table's time column (numpy)
         self._snapshots: dict[date, list[int]] = {}
+        self._delivery: dict[date, tuple[pa.Table, Any]] = {}  # every delivery price to a day
         self._cache_days = cache_days
+        self._listed: list[date] | None = None
 
     @classmethod
-    def from_data_dir(cls, data_dir: Path) -> "ParquetSource":
-        return cls(data_dir / EXPORT_DIR)
+    def from_data_dir(cls, data_dir: Path, *, cache_days: int = 4) -> "ParquetSource":
+        return cls(data_dir / EXPORT_DIR, cache_days=cache_days)
 
     def days(self) -> list[date]:
-        folder = self.root / MANIFESTS
-        if not folder.is_dir():
-            return []
-        return sorted(date.fromisoformat(p.stem) for p in folder.glob("*.json"))
+        if self._listed is None:
+            folder = self.root / MANIFESTS
+            if not folder.is_dir():
+                return []
+            self._listed = sorted(date.fromisoformat(p.stem) for p in folder.glob("*.json"))
+        return self._listed
 
     def dataset_versions(self, first: date, last: date) -> dict[date, str]:
         """Each exported day's dataset version (from its manifest), for the run record."""
@@ -254,14 +264,32 @@ class ParquetSource:
         if key in self._cache:
             self._cache.move_to_end(key)
             return self._cache[key]
+        data = self._read(table, day)
+        self._cache[key] = data
+        held = [k for k in self._cache if k[0] == table]
+        for old in held[: max(0, len(held) - self._cache_days)]:  # oldest use first
+            del self._cache[old]
+            self._times.pop(old, None)
+        return data
+
+    def _read(self, table: str, day: date) -> pa.Table:
         folder = self.root / table / f"date={day.isoformat()}"
         files = sorted(folder.rglob("*.parquet")) if folder.is_dir() else []
         data = pa.concat_tables([pq.read_table(f) for f in files]) if files else self._empty(table)
-        data = sort_table(normalize(data), table)
-        self._cache[key] = data
-        while len(self._cache) > self._cache_days * len(ORDER):
-            self._cache.popitem(last=False)
-        return data
+        return sort_table(normalize(data), table)
+
+    def _slice(self, table: str, column: str, day: date, start_ms: int, end_ms: int) -> pa.Table:
+        """``between`` on one day's table; a binary search when ``column`` is its sort key."""
+        data = self._day(table, day)
+        if column != ORDER[table][0]:
+            return between(data, column, start_ms, end_ms)
+        key = (table, day)
+        times = self._times.get(key)
+        if times is None:
+            times = self._times[key] = data.column(column).to_numpy()
+        first = int(times.searchsorted(start_ms, side="left"))
+        last = int(times.searchsorted(end_ms, side="right"))
+        return data.slice(first, max(0, last - first))
 
     def _empty(self, table: str) -> pa.Table:
         for day in reversed(self.days()):
@@ -278,7 +306,7 @@ class ParquetSource:
         days = [d for d in self.days() if first <= d <= last]
         if not days:
             return between(self._day(table, self._any_day()), column, 1, 0)
-        parts = [between(self._day(table, d), column, start_ms, end_ms) for d in days]
+        parts = [self._slice(table, column, d, start_ms, end_ms) for d in days]
         return sort_table(pa.concat_tables(parts), table) if len(parts) > 1 else parts[0]
 
     def _any_day(self) -> date:
@@ -328,9 +356,13 @@ class ParquetSource:
         days = [d for d in self.days() if d <= ms_to_datetime(as_of_ms).date()]
         if not days:
             return self._day("delivery_prices", self._any_day()).slice(0, 0)
-        table = pa.concat_tables([self._day("delivery_prices", d) for d in days])
-        table = table.filter(pc.less_equal(table.column("recorded_ms"), as_of_ms))
-        return sort_table(table, "delivery_prices")
+        upto = days[-1]
+        if upto not in self._delivery:
+            parts = [self._read("delivery_prices", d) for d in days]
+            table = sort_table(pa.concat_tables(parts), "delivery_prices")
+            self._delivery[upto] = (table, table.column("recorded_ms").to_numpy())
+        table, recorded = self._delivery[upto]
+        return table.slice(0, int(recorded.searchsorted(as_of_ms, side="right")))
 
     def quality(self, start_ms: int, end_ms: int) -> pa.Table:
         table = self._range("data_quality", "start_ts_ms", start_ms, end_ms)

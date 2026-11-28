@@ -9,6 +9,9 @@
   leg can take, so a spread is never left with one leg.
 - Amounts are floored to the instrument's minimum trade amount (0.01 BTC for BTC_USDC options).
 - A leg with no price on its side, or no size, leaves the whole ticket unfilled.
+- A leg whose book Deribit shows as locked or halted (any state but ``open``) leaves the ticket
+  unfilled: no new order is accepted there, whatever quotes are still shown (found in Phase 5:
+  20 Nov 2026, 09:00 to 09:05 UTC among others).
 - No latency, no slippage beyond the spread, no market impact.
 
 ``fill_ticket`` only works out what would fill; the engine books it after the risk gateway
@@ -24,6 +27,7 @@ from optlab.simulator.fees import FeeSchedule
 from optlab.simulator.market import InstrumentInfo, MarketState
 
 ZERO = Decimal(0)
+OPEN = "open"  # Deribit's book state in which orders are accepted
 
 
 @dataclass(frozen=True)
@@ -71,6 +75,10 @@ def fill_ticket(ticket: Ticket, state: MarketState, fees: FeeSchedule) -> Ticket
             return TicketFill(ticket.amount, ZERO, reason=f"no quote for {order.instrument}")
         if info.kind not in ("option", "perpetual"):
             return TicketFill(ticket.amount, ZERO, reason=f"{info.kind}s are not traded")
+        if quote.state is not None and quote.state != OPEN:
+            return TicketFill(
+                ticket.amount, ZERO, reason=f"{order.instrument} is {quote.state}: no new orders"
+            )
         if order.direction == "buy":
             price, size, side = quote.ask, quote.ask_size, "ask"
         else:
