@@ -141,6 +141,15 @@ Not verified against real testnet yet (no key): the exact shapes of combo trades
 `testnet-check --roundtrip` checks them before the run starts. Nothing on the server was
 changed.
 
+**Session wrap-up (29 Nov 2026, server clock 01:23 UTC, read-only):** CI green on `beb5d52`
+(secret scan, lint/types/tests, Docker build; 28 Nov 21:14 UTC). Server: checkout `3bed9c3`,
+database `0004`, all nine containers Up since 25 Nov 04:00:54 with 0 restarts, no restart
+pending or scheduled, memory 1.7 GiB available, disk 37%, recorder writing (01:23), no minute
+skipped by the data checks since 28 Nov 20:00, backup of 28 Nov at 00:32 (2,337,052 rows,
+80.6 MB) pinged OK, last rough decision 28 Nov "no trade". **Nothing on the server was
+changed.** Waiting for Damian's hand steps (testnet account, test funds, API key,
+healthchecks.io check, `.env`); the 7 days start only after the deploy.
+
 ## Phase 5 · Strategies and evaluation (27-28 Nov 2026): gate passed 28 Nov 2026
 
 **Gate passed on 28 Nov 2026 at about 11:00 UTC with the honest answer "not enough data yet"**,
